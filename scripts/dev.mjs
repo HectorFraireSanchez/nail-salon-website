@@ -12,8 +12,33 @@ if (!existsSync(root)) {
 }
 
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webp": "image/webp", ".woff2": "font/woff2", ".xml": "application/xml", ".txt": "text/plain" };
+const mockEnrollments = new Map();
 const server = createServer((request, response) => {
   const cleanPath = decodeURIComponent((request.url || "/").split("?")[0]);
+  if (process.env.SMS_MOCK_SUCCESS === "true" && cleanPath === "/api/sms-consents" && request.method === "POST") {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => { if (body.length < 10_000) body += chunk; });
+    request.on("end", () => {
+      try {
+        const payload = JSON.parse(body);
+        const key = request.headers["idempotency-key"] || `mock-${mockEnrollments.size + 1}`;
+        const stored = mockEnrollments.get(key) || {
+          status: "subscribed",
+          enrollmentId: `enr_local_${mockEnrollments.size + 1}`,
+          storedAt: new Date().toISOString(),
+          consents: payload.consents,
+        };
+        mockEnrollments.set(key, stored);
+        response.writeHead(201, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        response.end(JSON.stringify(stored));
+      } catch {
+        response.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+        response.end(JSON.stringify({ error: { code: "invalid_request", message: "Invalid mock request" } }));
+      }
+    });
+    return;
+  }
   let filePath = join(root, cleanPath);
   if (cleanPath.endsWith("/")) filePath = join(filePath, "index.html");
   if (existsSync(filePath) && statSync(filePath).isDirectory()) filePath = join(filePath, "index.html");

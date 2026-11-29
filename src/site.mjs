@@ -1,6 +1,7 @@
 import { business, links } from "./data/business.mjs";
 import { serviceCategories, popularServices, policies } from "./data/services.mjs";
 import { galleryImages, homeGalleryFiles, reviews } from "./data/gallery.mjs";
+import { smsConsent, smsProgram } from "./data/sms.mjs";
 
 const icon = (name) => {
   const paths = {
@@ -61,6 +62,21 @@ const pageMeta = {
     path: "/visit/",
     title: `Visit ${business.name} | Fort Worth Nail Salon`,
     description: `Visit ${business.name} in Studio 104 inside ${business.locationName} in Fort Worth, TX. Find our address, hours, directions and booking options.`,
+  },
+  smsOptIn: {
+    path: "/sms-opt-in/",
+    title: `Text Message Sign-Up | ${business.name}`,
+    description: `Choose the text messages you would like to receive from ${business.name}. Informational and marketing consent are separate and optional.`,
+  },
+  privacy: {
+    path: "/privacy/",
+    title: `Privacy Policy | ${business.name}`,
+    description: `Read the ${business.name} privacy policy, including how mobile information and SMS consent records are handled.`,
+  },
+  smsTerms: {
+    path: "/sms-terms/",
+    title: `SMS Terms & Conditions | ${business.name}`,
+    description: `Read the terms for recurring informational and marketing text messages from ${business.name}.`,
   },
 };
 
@@ -172,7 +188,7 @@ function footer() {
         <a class="footer-contact footer-email" href="${links.email}">${business.email}</a>
       </div>
     </div>
-    <div class="shell footer-bottom"><p>© <span data-year></span> ${business.name}</p><p>Personal nail studio in Fort Worth, Texas</p></div>
+    <div class="shell footer-bottom"><p>© <span data-year></span> ${business.name}</p><nav class="footer-legal" aria-label="Legal"><a href="/privacy/">Privacy Policy</a><a href="/sms-terms/">SMS Terms</a></nav></div>
   </footer>`;
 }
 
@@ -372,4 +388,109 @@ export function visitPage() {
     <section class="section booking-choice" aria-labelledby="booking-choice-title"><div class="shell"><div class="section-heading centered-heading"><p class="eyebrow">Book your way</p><h2 id="booking-choice-title">Reserve your appointment online.</h2><p>Online booking is the quickest option, with text and phone support whenever you need it.</p></div><div class="booking-choice-grid"><a class="booking-choice-primary" href="${links.booking}">${icon("calendar")}<span><strong>Book Appointment</strong><small>Choose your service and time online</small></span>${icon("arrow")}</a><a href="${links.text}">${icon("message")}<span><strong>Text to book</strong><small>Start a conversation with the salon</small></span>${icon("arrow")}</a><a href="${links.call}">${icon("phone")}<span><strong>Call to book</strong><small>Speak directly with the salon</small></span>${icon("arrow")}</a></div></div></section>
     <section class="section social-section"><div class="shell social-card"><div><p class="eyebrow">Stay inspired</p><h2>Follow along for more nail ideas.</h2></div><div class="button-row"><a class="button button-secondary" href="${business.social.instagram}" ${externalAttrs}>${icon("instagram")} Instagram</a><a class="button button-secondary" href="${business.social.facebook}" ${externalAttrs}>${icon("facebook")} Facebook</a></div></div></section>`;
   return layout("visit", body, { bodyClass: "visit-page" });
+}
+
+export function smsOptInPage() {
+  const config = JSON.stringify({
+    enabled: smsProgram.enrollmentEnabled,
+    apiUrl: smsProgram.apiUrl,
+    screenshotAutoSubmit: smsProgram.screenshotAutoSubmit,
+    defaultSource: smsProgram.defaultSource,
+    formVersion: smsProgram.formVersion,
+    privacyVersion: smsProgram.privacyVersion,
+    termsVersion: smsProgram.termsVersion,
+  }).replace(/</g, "\\u003c");
+  const disabled = smsProgram.enrollmentEnabled ? "" : " disabled";
+  const body = `
+    <section class="sms-section" aria-labelledby="sms-title">
+      <div class="shell sms-shell">
+        <div class="sms-intro">
+          <p class="eyebrow">Text updates from ${business.name}</p>
+          <h1 id="sms-title">Choose the texts you want.</h1>
+          <p>Enter your mobile number and select either or both message categories. Each choice is optional and can be changed later.</p>
+        </div>
+        <div class="sms-card">
+          ${smsProgram.enrollmentEnabled ? "" : `<div class="sms-launch-notice" role="status"><strong>Text sign-up is coming soon.</strong><span>Enrollment will open after our messaging program is approved and confirmation texts are ready.</span></div>`}
+          <form data-sms-form novalidate>
+            <div class="form-field">
+              <label for="mobile-phone">Mobile phone number</label>
+              <input id="mobile-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(817) 555-0123" required aria-describedby="phone-hint phone-error"${disabled} />
+              <p class="field-hint" id="phone-hint">US mobile numbers only.</p>
+              <p class="field-error" id="phone-error" data-phone-error aria-live="polite"></p>
+            </div>
+            <fieldset class="consent-fieldset"${disabled}>
+              <legend>What would you like to receive?</legend>
+              <label class="consent-option">
+                <input type="checkbox" name="informational" value="true" />
+                <span><strong>Informational SMS</strong><span>${smsConsent.informational}</span></span>
+              </label>
+              <label class="consent-option">
+                <input type="checkbox" name="marketing" value="true" />
+                <span><strong>Marketing SMS</strong><span>${smsConsent.marketing}</span></span>
+              </label>
+              <p class="field-error" data-consent-error aria-live="polite"></p>
+            </fieldset>
+            <div class="sms-disclosure">
+              <p><strong>Consent is not a condition of purchase.</strong> Message frequency varies. Message and data rates may apply. Reply STOP to unsubscribe or HELP for assistance.</p>
+              <p>By selecting a category and submitting, you confirm that you are authorized to enroll this mobile number and agree to our <a href="/sms-terms/">SMS Terms</a> and acknowledge our <a href="/privacy/">Privacy Policy</a>.</p>
+            </div>
+            <input type="hidden" name="source" value="${smsProgram.defaultSource}" data-sms-source />
+            <button class="button button-primary sms-submit" type="submit"${disabled}>Yes, sign me up</button>
+            <div class="form-status" data-form-status aria-live="polite" tabindex="-1"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+    <script type="application/json" id="sms-config">${config}</script>`;
+  return layout("smsOptIn", body, { bodyClass: "sms-page" });
+}
+
+export function privacyPage() {
+  const body = `
+    <section class="legal-hero"><div class="shell"><p class="eyebrow">Legal</p><h1>Privacy Policy</h1><p>Effective November 29, 2026</p></div></section>
+    <article class="legal-content shell">
+      <p>This Privacy Policy explains how ${business.name}, a nail salon located at ${business.address.formatted}, collects and uses information through ${business.siteUrl.replace("https://", "")} and its customer messaging program.</p>
+      <h2>Information we collect</h2>
+      <p>The public website can be browsed without creating an account. If you use the SMS sign-up form, we collect only the mobile phone number you provide, your separate informational and marketing consent choices, the sign-up source, the date and time, and the versions of the form, consent language, Privacy Policy, and SMS Terms shown to you. Our hosting and security providers may also process standard technical information such as an IP address, browser details, and request logs.</p>
+      <p>Booking is provided through Square Appointments. If you choose to book, call, text, email, use maps, or visit a social network, that service handles information under its own privacy practices.</p>
+      <h2>How we use information</h2>
+      <p>We use SMS enrollment information to document and honor your choices, send the message categories you requested, respond to customer-service questions, administer opt-outs and help requests, prevent abuse, and meet legal and carrier requirements. We may use appointment information available through our scheduling provider to send requested appointment-related messages.</p>
+      <h2>How we share information</h2>
+      <p><strong>Mobile information and SMS opt-in data and consent are not shared with third parties or affiliates for marketing or promotional purposes.</strong></p>
+      <p>We may disclose information to service providers that process it only for us, such as our website and API host, Twilio for text delivery and compliance, Square for appointment scheduling, and telecommunications carriers. We may also disclose information when required by law, to protect rights or safety, or in connection with a business transfer subject to this Policy. We do not sell SMS consent.</p>
+      <h2>Retention and security</h2>
+      <p>We retain consent records while you participate in the program and afterward as reasonably needed to document consent, honor suppression requests, resolve disputes, and meet legal or carrier obligations. We use reasonable administrative and technical safeguards, but no internet transmission or storage system is guaranteed to be completely secure.</p>
+      <h2>Your choices</h2>
+      <p>You can stop text messages at any time by replying STOP. Reply HELP for assistance. You may also contact us to ask about, correct, or request deletion of information, subject to records we must retain for legal, security, fraud-prevention, or opt-out purposes.</p>
+      <h2>Children and changes</h2>
+      <p>Our website and messaging program are not directed to children under 13. We may update this Policy and will post the revised effective date on this page.</p>
+      <h2>Contact us</h2>
+      <address>${business.name}<br />${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}<br /><a href="${links.email}">${business.email}</a><br /><a href="${links.call}">${business.phone.display}</a></address>
+    </article>`;
+  return layout("privacy", body, { bodyClass: "legal-page" });
+}
+
+export function smsTermsPage() {
+  const body = `
+    <section class="legal-hero"><div class="shell"><p class="eyebrow">Legal</p><h1>SMS Terms &amp; Conditions</h1><p>Effective November 29, 2026</p></div></section>
+    <article class="legal-content shell">
+      <p>These terms apply to recurring text-message programs offered by ${business.name}. Participation is optional, and consent to receive messages is not a condition of purchase.</p>
+      <h2>Program description</h2>
+      <p>If you select Informational SMS, you agree to receive recurring appointment confirmations, appointment reminders, scheduling changes, and customer-service inquiry messages. If you separately select Marketing SMS, you agree to receive recurring special offers, last-minute appointment openings, rebooking invitations, customer reactivation messages, referral promotions, and post-visit review requests. You receive only the categories you select.</p>
+      <h2>Message frequency and charges</h2>
+      <p>Message frequency varies based on your appointments, requests, and available offers. Message and data rates may apply according to your wireless plan. ${business.name} does not charge a separate fee for the SMS program.</p>
+      <h2>Opting out</h2>
+      <p>Reply <strong>STOP</strong> to any program message to unsubscribe. You may receive one final message confirming the opt-out. After that, no further messages will be sent unless you enroll again with fresh consent. Other recognized opt-out keywords may also be honored.</p>
+      <h2>Help and support</h2>
+      <p>Reply <strong>HELP</strong> for help. You may also contact ${business.name} at <a href="${links.call}">${business.phone.display}</a> or <a href="${links.email}">${business.email}</a>.</p>
+      <h2>Delivery and carrier liability</h2>
+      <p>Message delivery is subject to effective transmission by your wireless carrier and is not guaranteed. Wireless carriers are not liable for delayed or undelivered messages. The program may not be available on all devices, carriers, or service areas.</p>
+      <h2>Your responsibilities</h2>
+      <p>You confirm that you are the subscriber or customary user of the mobile number you enroll and are authorized to agree to these terms. Tell us promptly if your number changes. Do not enroll a number belonging to someone else.</p>
+      <h2>Privacy and changes</h2>
+      <p>Our <a href="/privacy/">Privacy Policy</a> explains how we handle information. Mobile information and SMS opt-in data and consent are not shared with third parties or affiliates for marketing or promotional purposes. We may change or discontinue the program or update these terms; material changes will be posted here with a revised effective date.</p>
+      <h2>Contact</h2>
+      <address>${business.name}<br />${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}<br /><a href="${links.email}">${business.email}</a><br /><a href="${links.call}">${business.phone.display}</a></address>
+    </article>`;
+  return layout("smsTerms", body, { bodyClass: "legal-page" });
 }

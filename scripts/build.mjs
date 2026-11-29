@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { homePage, servicesPage, galleryPage, visitPage } from "../src/site.mjs";
+import { galleryPage, homePage, privacyPage, servicesPage, smsOptInPage, smsTermsPage, visitPage } from "../src/site.mjs";
 import { business } from "../src/data/business.mjs";
 import { galleryImages } from "../src/data/gallery.mjs";
 
@@ -35,6 +35,7 @@ await Promise.all([
   copyIfChanged(path.join(root, "logo.png"), path.join(dist, "assets", "logo.png")),
   copyIfChanged(path.join(root, "src", "public", "styles.css"), path.join(dist, "assets", "styles.css")),
   copyIfChanged(path.join(root, "src", "public", "app.js"), path.join(dist, "assets", "app.js")),
+  copyIfChanged(path.join(root, "src", "public", "sms-utils.js"), path.join(dist, "assets", "sms-utils.js")),
   ...galleryFiles.map((file) => copyIfChanged(path.join(gallerySource, file), path.join(dist, "assets", "gallery", file))),
 ]);
 
@@ -43,6 +44,9 @@ const pages = [
   [path.join("services", "index.html"), servicesPage()],
   [path.join("gallery", "index.html"), galleryPage()],
   [path.join("visit", "index.html"), visitPage()],
+  [path.join("sms-opt-in", "index.html"), smsOptInPage()],
+  [path.join("privacy", "index.html"), privacyPage()],
+  [path.join("sms-terms", "index.html"), smsTermsPage()],
 ];
 
 for (const [relativePath, html] of pages) {
@@ -58,6 +62,9 @@ await writeFile(path.join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="U
   <url><loc>${business.siteUrl}/services/</loc><priority>0.9</priority></url>
   <url><loc>${business.siteUrl}/gallery/</loc><priority>0.8</priority></url>
   <url><loc>${business.siteUrl}/visit/</loc><priority>0.8</priority></url>
+  <url><loc>${business.siteUrl}/sms-opt-in/</loc><priority>0.5</priority></url>
+  <url><loc>${business.siteUrl}/privacy/</loc><priority>0.3</priority></url>
+  <url><loc>${business.siteUrl}/sms-terms/</loc><priority>0.3</priority></url>
 </urlset>
 `, "utf8");
 

@@ -1,3 +1,5 @@
+import { isConfirmedEnrollment, normalizeUsMobile, sanitizeSource } from "./sms-utils.js";
+
 const menuButton = document.querySelector("[data-menu-toggle]");
 const navigation = document.querySelector("[data-nav]");
 
@@ -77,4 +79,108 @@ if (lightbox instanceof HTMLDialogElement) {
     if (event.key === "ArrowLeft") showImage(activeIndex - 1);
     if (event.key === "ArrowRight") showImage(activeIndex + 1);
   });
+}
+
+const smsForm = document.querySelector("[data-sms-form]");
+const smsConfigElement = document.querySelector("#sms-config");
+
+if (smsForm instanceof HTMLFormElement && smsConfigElement) {
+  const config = JSON.parse(smsConfigElement.textContent || "{}");
+  const phoneInput = smsForm.elements.namedItem("phone");
+  const informationalInput = smsForm.elements.namedItem("informational");
+  const marketingInput = smsForm.elements.namedItem("marketing");
+  const sourceInput = smsForm.querySelector("[data-sms-source]");
+  const phoneError = smsForm.querySelector("[data-phone-error]");
+  const consentError = smsForm.querySelector("[data-consent-error]");
+  const status = smsForm.querySelector("[data-form-status]");
+  const submitButton = smsForm.querySelector("button[type='submit']");
+  const querySource = new URLSearchParams(window.location.search).get("source");
+
+  if (sourceInput) sourceInput.value = sanitizeSource(querySource, config.defaultSource);
+
+  function showStatus(message, type) {
+    status.textContent = message;
+    status.className = `form-status is-${type}`;
+    status.focus();
+  }
+
+  smsForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!config.enabled) return;
+
+    phoneError.textContent = "";
+    consentError.textContent = "";
+    status.textContent = "";
+    status.className = "form-status";
+
+    const phone = normalizeUsMobile(phoneInput.value);
+    const consents = {
+      informational: informationalInput.checked,
+      marketing: marketingInput.checked,
+    };
+
+    let valid = true;
+    if (!phone) {
+      phoneError.textContent = "Enter a valid 10-digit US mobile number.";
+      phoneInput.setAttribute("aria-invalid", "true");
+      valid = false;
+    } else {
+      phoneInput.removeAttribute("aria-invalid");
+    }
+    if (!consents.informational && !consents.marketing) {
+      consentError.textContent = "Select at least one message category.";
+      valid = false;
+    }
+    if (!valid) {
+      (phone ? informationalInput : phoneInput).focus();
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Signing you up…";
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
+
+    try {
+      const response = await fetch(config.apiUrl, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": globalThis.crypto?.randomUUID?.() || `web-${Date.now()}`,
+        },
+        body: JSON.stringify({
+          phone,
+          consents,
+          source: sanitizeSource(sourceInput.value, config.defaultSource),
+          formVersion: config.formVersion,
+          privacyVersion: config.privacyVersion,
+          termsVersion: config.termsVersion,
+        }),
+        signal: controller.signal,
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !isConfirmedEnrollment(payload, consents)) throw new Error("Enrollment was not confirmed");
+
+      const selectedLabel = consents.informational && consents.marketing
+        ? "informational and marketing texts"
+        : consents.informational ? "informational texts" : "marketing texts";
+      submitButton.textContent = "Signed up";
+      smsForm.querySelectorAll("input, button").forEach((control) => { control.disabled = true; });
+      showStatus(`You’re signed up for ${selectedLabel}. Your choices were saved, and a confirmation text is on its way.`, "success");
+    } catch {
+      showStatus("We couldn’t save your sign-up. Nothing was enrolled. Please try again or contact the salon for help.", "error");
+      submitButton.disabled = false;
+      submitButton.textContent = "Yes, sign me up";
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  });
+
+  if (config.screenshotAutoSubmit) {
+    phoneInput.value = "817-555-0123";
+    informationalInput.checked = true;
+    smsForm.requestSubmit();
+  }
 }

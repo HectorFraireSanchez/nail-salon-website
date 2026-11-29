@@ -4,15 +4,19 @@ import { fileURLToPath } from "node:url";
 import { business, links } from "../src/data/business.mjs";
 import { serviceCategories } from "../src/data/services.mjs";
 import { homeGalleryFiles } from "../src/data/gallery.mjs";
+import { smsConsent } from "../src/data/sms.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
-const pageFiles = ["index.html", "services/index.html", "gallery/index.html", "visit/index.html"];
+const pageFiles = ["index.html", "services/index.html", "gallery/index.html", "visit/index.html", "sms-opt-in/index.html", "privacy/index.html", "sms-terms/index.html"];
 const pagePaths = new Map([
   ["index.html", "/"],
   ["services/index.html", "/services/"],
   ["gallery/index.html", "/gallery/"],
   ["visit/index.html", "/visit/"],
+  ["sms-opt-in/index.html", "/sms-opt-in/"],
+  ["privacy/index.html", "/privacy/"],
+  ["sms-terms/index.html", "/sms-terms/"],
 ]);
 const pages = await Promise.all(pageFiles.map(async (file) => ({ file, html: await readFile(path.join(dist, file), "utf8") })));
 const failures = [];
@@ -132,6 +136,9 @@ const servicesHtml = pages.find(({ file }) => file === "services/index.html").ht
 const homeHtml = pages.find(({ file }) => file === "index.html").html;
 const galleryHtml = pages.find(({ file }) => file === "gallery/index.html").html;
 const visitHtml = pages.find(({ file }) => file === "visit/index.html").html;
+const smsHtml = pages.find(({ file }) => file === "sms-opt-in/index.html").html;
+const privacyHtml = pages.find(({ file }) => file === "privacy/index.html").html;
+const smsTermsHtml = pages.find(({ file }) => file === "sms-terms/index.html").html;
 const homePhotoReferences = homeHtml.match(/\/assets\/gallery\//g) ?? [];
 const heroDescription = homeHtml.match(/<p class="hero-lede">([^<]+)<\/p>/)?.[1] ?? "";
 assert(!/The Utopian feeling|Care in every detail|experience-section/.test(homeHtml), "Homepage still contains the removed experience section");
@@ -154,6 +161,22 @@ assert(visitHtml.includes("data-today-hours"), "Visit page is missing the curren
 for (const entry of business.hours) {
   assert(decodeURIComponent(homeHtml).includes(`\"day\":\"${entry.day}\",\"display\":\"${entry.display}\"`), `Homepage hours prompt is missing ${entry.day}`);
 }
+
+assert(smsHtml.includes('name="phone"') && smsHtml.includes('type="tel"'), "SMS form is missing its mobile phone field");
+assert(smsHtml.includes(smsConsent.informational), "SMS form is missing the approved informational consent language");
+assert(smsHtml.includes(smsConsent.marketing), "SMS form is missing the approved marketing consent language");
+assert((smsHtml.match(/type="checkbox"/g) ?? []).length === 2, "SMS form must contain exactly two consent checkboxes");
+assert(!/<input[^>]+type="checkbox"[^>]+checked/i.test(smsHtml), "SMS consent must never be preselected");
+assert(smsHtml.includes("Consent is not a condition of purchase") && smsHtml.includes("Message frequency varies") && smsHtml.includes("Message and data rates may apply") && smsHtml.includes("Reply STOP") && smsHtml.includes("HELP"), "SMS form is missing required disclosures");
+assert(smsHtml.includes('href="/privacy/"') && smsHtml.includes('href="/sms-terms/"'), "SMS form is missing legal links");
+assert(smsHtml.includes('name="source"') && smsHtml.includes('data-sms-source'), "SMS form is missing source attribution");
+assert(smsHtml.includes('"enabled":false') && smsHtml.includes("Text sign-up is coming soon"), "Production-default SMS enrollment must remain disabled before launch");
+assert(smsHtml.includes('button class="button button-primary sms-submit" type="submit" disabled'), "Prelaunch submit button must be disabled");
+assert(privacyHtml.includes("Mobile information and SMS opt-in data and consent are not shared with third parties or affiliates for marketing or promotional purposes"), "Privacy Policy is missing the SMS data-sharing disclosure");
+for (const phrase of ["Message frequency varies", "Message and data rates may apply", "Reply <strong>STOP</strong>", "Reply <strong>HELP</strong>", "Wireless carriers are not liable"]) {
+  assert(smsTermsHtml.includes(phrase), `SMS Terms are missing: ${phrase.replace(/<[^>]+>/g, "")}`);
+}
+assert(pages.every(({ html }) => html.includes('href="/privacy/"') && html.includes('href="/sms-terms/"')), "Every footer must link to the Privacy Policy and SMS Terms");
 
 for (const category of serviceCategories) {
   assert(servicesHtml.includes(`href="#${category.id}"`), `Services navigation is missing a link to ${category.title}`);

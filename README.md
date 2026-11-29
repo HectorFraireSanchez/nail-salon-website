@@ -8,7 +8,7 @@ Live production website for Utopian Nails, an operating nail studio in Fort Wort
 
 This project replaces an outdated web presence with a mobile-first website that reflects the business's move to a smaller studio inside Phenix Salon Suites of Camp Bowie. The previous site contained stale contact/location details and a long service menu that needed clearer organization.
 
-Four pages connect browsing to practical next steps: **Home**, **Services & Prices**, **Gallery**, and **Visit**. Customers can compare prices, browse work, find directions, and book through Square Appointments or contact the studio.
+The primary pages connect browsing to practical next steps: **Home**, **Services & Prices**, **Gallery**, and **Visit**. Customers can compare prices, browse work, find directions, and book through Square Appointments or contact the studio. Separate **SMS Sign-Up**, **Privacy Policy**, and **SMS Terms** pages support documented messaging consent without changing booking.
 
 ## My role
 
@@ -36,6 +36,8 @@ I supplied business information and assets, defined booking priorities, reviewed
 Every page has a self-referencing HTTPS canonical, unique title/description, Open Graph metadata, and `NailSalon` JSON-LD. The homepage adds `WebSite` markup; the build generates `robots.txt` and a sitemap containing the four production URLs.
 
 `npm run check` runs static regression checks on generated HTML and local assets. Checks evolved alongside business requirements to reject obsolete contact details, require expected booking links, enforce production canonicals, and verify business identity across structured metadata. They also check service names and price strings, heading order, image attributes, and sitemap contents.
+
+`npm test` builds the site, runs the full static regression suite, and exercises phone normalization, source attribution sanitization, and strict backend-confirmation handling for SMS enrollment. Enrollment is disabled in normal builds. The separate Worker API and production launch procedure are documented in [docs/SMS-API.md](docs/SMS-API.md).
 
 Browser interactions and live HTTP responses were checked separately during development. The static checks do not exercise Square booking or guarantee correct service-to-price associations and complete upgrade notes; those require content review.
 
