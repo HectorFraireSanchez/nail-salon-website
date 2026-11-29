@@ -39,6 +39,8 @@ Every page has a self-referencing HTTPS canonical, unique title/description, Ope
 
 `npm test` builds the site, runs the full static regression suite, and exercises phone normalization, source attribution sanitization, and strict backend-confirmation handling for SMS enrollment. Enrollment is disabled in normal builds. The separate Worker API and production launch procedure are documented in [docs/SMS-API.md](docs/SMS-API.md).
 
+Twilio A2P enrollment evidence is published as unlinked static PNG files under `/sms-enrollment-proof/`. The countertop sign source and exact QR image are retained in [evidence/](evidence/) so the print asset can be regenerated and its destination verified.
+
 Browser interactions and live HTTP responses were checked separately during development. The static checks do not exercise Square booking or guarantee correct service-to-price associations and complete upgrade notes; those require content review.
 
 ## Agent-assisted development

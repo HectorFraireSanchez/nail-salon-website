@@ -9,6 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 
 await mkdir(path.join(dist, "assets", "gallery"), { recursive: true });
+await mkdir(path.join(dist, "sms-enrollment-proof"), { recursive: true });
 await rm(path.join(dist, "favicon.svg"), { force: true });
 
 async function copyIfChanged(source, destination) {
@@ -28,6 +29,7 @@ async function copyIfChanged(source, destination) {
 
 const gallerySource = path.join(root, "gallery");
 const galleryFiles = galleryImages.map((image) => image.file);
+const evidenceFiles = ["qr-sign.png", "opt-in-form.png", "successful-enrollment.png"];
 
 await Promise.all([
   ...["favicon.ico", "favicon-48x48.png", "favicon-192x192.png", "favicon-512x512.png"].map((file) =>
@@ -36,6 +38,10 @@ await Promise.all([
   copyIfChanged(path.join(root, "src", "public", "styles.css"), path.join(dist, "assets", "styles.css")),
   copyIfChanged(path.join(root, "src", "public", "app.js"), path.join(dist, "assets", "app.js")),
   copyIfChanged(path.join(root, "src", "public", "sms-utils.js"), path.join(dist, "assets", "sms-utils.js")),
+  ...evidenceFiles.map((file) => copyIfChanged(
+    path.join(root, "src", "public", "sms-enrollment-proof", file),
+    path.join(dist, "sms-enrollment-proof", file),
+  )),
   ...galleryFiles.map((file) => copyIfChanged(path.join(gallerySource, file), path.join(dist, "assets", "gallery", file))),
 ]);
 

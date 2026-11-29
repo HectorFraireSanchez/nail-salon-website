@@ -177,6 +177,16 @@ for (const phrase of ["Message frequency varies", "Message and data rates may ap
   assert(smsTermsHtml.includes(phrase), `SMS Terms are missing: ${phrase.replace(/<[^>]+>/g, "")}`);
 }
 assert(pages.every(({ html }) => html.includes('href="/privacy/"') && html.includes('href="/sms-terms/"')), "Every footer must link to the Privacy Policy and SMS Terms");
+assert(pages.every(({ html }) => !html.includes("/sms-enrollment-proof/")), "SMS evidence assets must stay out of website navigation and page content");
+
+for (const file of ["qr-sign.png", "opt-in-form.png", "successful-enrollment.png"]) {
+  try {
+    const image = await readFile(path.join(dist, "sms-enrollment-proof", file));
+    assert(image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), `SMS evidence asset is not a valid PNG: ${file}`);
+  } catch {
+    failures.push(`Missing SMS enrollment evidence asset: ${file}`);
+  }
+}
 
 for (const category of serviceCategories) {
   assert(servicesHtml.includes(`href="#${category.id}"`), `Services navigation is missing a link to ${category.title}`);
