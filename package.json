@@ -8,6 +8,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/dev.mjs dist",
+    "qa:browser": "node scripts/browser-qa.mjs",
     "check": "node scripts/check.mjs",
     "test": "npm run build && npm run check && node --test tests/*.test.mjs"
   }

@@ -32,8 +32,15 @@ function todayHoursStatus({ className = "hero-hours", linkToHours = false } = {}
   </${tag}>`;
 }
 
-function walkInsStatus(className = "walk-ins-status") {
-  return `<p class="${className}"><span class="status-dot" aria-hidden="true"></span>${business.walkInsMessage}</p>`;
+function sameDayStatus(className = "same-day-status") {
+  return `<p class="${className}"><span class="status-dot" aria-hidden="true"></span>${business.sameDayMessage}</p>`;
+}
+
+function smsAttrs(kind = "booking") {
+  const isSameDay = kind === "sameDay";
+  const href = isSameDay ? links.sameDayText : links.text;
+  const iosHref = (isSameDay ? links.sameDayTextIos : links.textIos).replace("&", "&amp;");
+  return `href="${href}" data-sms-link data-ios-href="${iosHref}" title="Text ${business.smsPhone.display}"`;
 }
 
 function instagramLink(label, { light = false } = {}) {
@@ -46,7 +53,7 @@ const pageMeta = {
   home: {
     path: "/",
     title: `${business.name} | Nail Salon in Fort Worth, TX`,
-    description: `${business.name} is a personal nail studio in West Fort Worth offering manicures, pedicures, builder gel, dip powder, acrylics and custom nail art. Book online, call or text.`,
+    description: `${business.name} is a personal nail studio in West Fort Worth with same-day nail appointments often available. Book online, join the Square waitlist, call or text.`,
   },
   services: {
     path: "/services/",
@@ -61,7 +68,7 @@ const pageMeta = {
   visit: {
     path: "/visit/",
     title: `Visit ${business.name} | Fort Worth Nail Salon`,
-    description: `Visit ${business.name} in Studio 104 inside ${business.locationName} in Fort Worth, TX. Find our address, hours, directions and booking options.`,
+    description: `Visit ${business.name} in Studio 104 inside ${business.locationName} in Fort Worth, TX. Find hours, directions, same-day availability and booking options.`,
   },
   smsOptIn: {
     path: "/sms-opt-in/",
@@ -149,7 +156,7 @@ function header(active) {
 function mobileActions() {
   return `<aside class="mobile-actions" aria-label="Quick booking actions">
     <a class="mobile-action-primary" href="${links.booking}">${icon("calendar")}<span>Book Appointment</span></a>
-    <a class="mobile-action-secondary" href="${links.text}" aria-label="Text to book">${icon("message")}<span>Text</span></a>
+    <a class="mobile-action-secondary" ${smsAttrs("sameDay")} aria-label="Text about immediate availability">${icon("message")}<span>Text</span></a>
     <a class="mobile-action-secondary" href="${links.call}" aria-label="Call to book">${icon("phone")}<span>Call</span></a>
   </aside>`;
 }
@@ -176,7 +183,7 @@ function footer() {
           <a href="/gallery/">Our work</a>
           <a href="/visit/">Hours & location</a>
           <a href="${links.booking}">Book appointment</a>
-          <a href="${links.text}">Text to book</a>
+          <a ${smsAttrs()}>Text to book</a>
         </nav>
       </div>
       <div>
@@ -192,13 +199,13 @@ function footer() {
   </footer>`;
 }
 
-function ctaBanner({ eyebrow = "Your next set starts here", title = "Ready for a little time to yourself?", text = "Book online for the quickest path to your next appointment, or contact the salon for help." } = {}) {
+function ctaBanner({ eyebrow = "Your next set starts here", title = "Ready for a little time to yourself?", text = "Book online for the quickest path to an appointment. If your preferred time is unavailable, join the waitlist on Square." } = {}) {
   return `<section class="cta-banner section" aria-labelledby="cta-title">
     <div class="shell cta-inner">
       <div><p class="eyebrow">${eyebrow}</p><h2 id="cta-title">${title}</h2><p>${text}</p></div>
       <div class="button-row">
         <a class="button button-light cta-book" href="${links.booking}">${icon("calendar")} Book Appointment</a>
-        <a class="button button-outline-light" href="${links.text}">${icon("message")} Text to Book</a>
+        <a class="button button-outline-light" ${smsAttrs()}>${icon("message")} Text to Book</a>
         <a class="button button-tertiary-light" href="${links.call}">${icon("phone")} Call to Book</a>
       </div>
     </div>
@@ -278,10 +285,11 @@ export function homePage() {
           <p class="eyebrow">Personal nail studio · Fort Worth, Texas</p>
           <h1>A little escape.<br /><em>A beautiful finish.</em></h1>
           <p class="hero-lede">From polished classics to bold nail art, enjoy thoughtful care in a relaxed, personal studio setting.</p>
-          <div class="hero-status-row">${todayHoursStatus({ linkToHours: true })}${walkInsStatus()}</div>
+          <div class="hero-status-row">${todayHoursStatus({ linkToHours: true })}${sameDayStatus()}</div>
+          <p class="hero-booking-note">Same-day times are often available—book yours online, or join the Square waitlist if needed. Want to come in right away? Text us to check the soonest opening. Please confirm your appointment before arriving.</p>
           <div class="button-row hero-actions">
             <a class="button button-primary hero-book" href="${links.booking}">${icon("calendar")} Book Appointment</a>
-            <a class="button button-small button-secondary" href="${links.text}">${icon("message")} Text to Book</a>
+            <a class="button button-small button-secondary" ${smsAttrs("sameDay")}>${icon("message")} Text for Now</a>
             <a class="button button-small button-secondary" href="${links.call}">${icon("phone")} Call to Book</a>
           </div>
           <a class="hero-location" href="${links.directions}" ${externalAttrs}>${icon("map")}<span>Located in ${business.locationName}<br />Studio 104 · Fort Worth, TX</span></a>
@@ -361,7 +369,7 @@ export function servicesPage() {
     <nav class="category-nav" aria-label="Service categories"><div class="shell category-nav-scroll">${serviceCategories.map((category) => `<a href="#${category.id}">${category.navLabel}</a>`).join("")}</div></nav>
     <div class="shell service-menu">${serviceCategories.map(serviceCategory).join("")}</div>
     <section class="section policy-section" id="policies" aria-labelledby="policy-title"><div class="shell policy-grid"><div><p class="eyebrow">Before your visit</p><h2 id="policy-title">Salon policies</h2><p>These guidelines help the team keep appointments comfortable, fair, and on time.</p></div><ol>${policies.map((policy) => `<li>${policy}</li>`).join("")}</ol></div></section>
-    ${ctaBanner({ eyebrow: "Found your service?", title: "Let’s get it on the calendar.", text: "Book online, or text or call the salon to ask about pricing and discuss a design." })}`;
+    ${ctaBanner({ eyebrow: "Found your service?", title: "Let’s get it on the calendar.", text: "Book online or join the Square waitlist if your preferred time is unavailable. Text or call for booking help or design questions." })}`;
   return layout("services", body, { bodyClass: "services-page" });
 }
 
@@ -379,13 +387,13 @@ export function galleryPage() {
 
 export function visitPage() {
   const body = `
-    <section class="page-hero visit-page-hero"><div class="shell page-hero-grid"><div class="visit-hero-copy"><p class="eyebrow">Visit ${business.name}</p><h1>Come in, settle down, <em>leave polished.</em></h1><p class="visit-intro">Utopian Nails is a small, welcoming nail studio located in ${business.locationName}. Enter the salon suites and look for Studio 104.</p>${walkInsStatus("visit-walk-ins")}<div class="visit-mobile-essentials"><a class="visit-mobile-address" href="${links.directions}" ${externalAttrs}>${icon("map")}<span>Located in<br /><strong>${business.locationName}</strong><br />${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}</span></a>${todayHoursStatus({ className: "visit-today-hours" })}<a class="button button-light" href="${links.directions}" ${externalAttrs}>Get directions ${icon("arrow")}</a></div><div class="button-row visit-desktop-actions"><a class="button button-primary" href="${links.directions}" ${externalAttrs}>${icon("map")} Get directions</a><a class="button button-secondary" href="${links.text}">${icon("message")} Text us</a></div></div></div></section>
+    <section class="page-hero visit-page-hero"><div class="shell page-hero-grid"><div class="visit-hero-copy"><p class="eyebrow">Visit ${business.name}</p><h1>Come in, settle down, <em>leave polished.</em></h1><p class="visit-intro">Utopian Nails is a small, welcoming nail studio located in ${business.locationName}. Enter the salon suites and look for Studio 104.</p>${sameDayStatus("visit-same-day")}<p class="visit-booking-note">Same-day times are often available to book online. If you want to come in right away, text us to check the soonest opening. Please confirm your appointment before arriving.</p><div class="visit-mobile-essentials"><a class="visit-mobile-address" href="${links.directions}" ${externalAttrs}>${icon("map")}<span>Located in<br /><strong>${business.locationName}</strong><br />${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}</span></a>${todayHoursStatus({ className: "visit-today-hours" })}<a class="button button-light" href="${links.directions}" ${externalAttrs}>Get directions ${icon("arrow")}</a></div><div class="button-row visit-desktop-actions"><a class="button button-primary" href="${links.booking}">${icon("calendar")} Book Appointment</a><a class="button button-secondary" ${smsAttrs("sameDay")}>${icon("message")} Text for Now</a><a class="button button-tertiary-light" href="${links.call}">${icon("phone")} Call</a></div></div></div></section>
     <section class="section contact-section" aria-label="Visit details"><div class="shell contact-grid">
       <div class="contact-card contact-card-location"><p class="eyebrow">Located in</p><h2 id="contact-title">${business.locationName}</h2><address>${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}</address><a class="text-link" href="${links.directions}" ${externalAttrs}>Open Utopian Nails in Google Maps ${icon("arrow")}</a></div>
       <div class="contact-card contact-card-hours"><p class="eyebrow">Weekly hours</p>${hoursList()}</div>
-      <div class="contact-card"><p class="eyebrow">Get in touch</p><div class="contact-links"><a href="${links.booking}">${icon("calendar")}<span><small>Preferred booking method</small>Book appointment online</span></a><a href="${links.text}">${icon("message")}<span><small>Text to book</small>${business.phone.display}</span></a><a href="${links.call}">${icon("phone")}<span><small>Call the salon</small>${business.phone.display}</span></a><a href="${links.email}">${icon("mail")}<span><small>Email</small>${business.email}</span></a></div></div>
+      <div class="contact-card"><p class="eyebrow">Get in touch</p><div class="contact-links"><a href="${links.booking}">${icon("calendar")}<span><small>Preferred booking method</small>Book appointment online</span></a><a ${smsAttrs()}>${icon("message")}<span><small>Booking help by text</small>${business.smsPhone.display}</span></a><a href="${links.call}">${icon("phone")}<span><small>Call the salon</small>${business.phone.display}</span></a><a href="${links.email}">${icon("mail")}<span><small>Email</small>${business.email}</span></a></div></div>
     </div></section>
-    <section class="section booking-choice" aria-labelledby="booking-choice-title"><div class="shell"><div class="section-heading centered-heading"><p class="eyebrow">Book your way</p><h2 id="booking-choice-title">Reserve your appointment online.</h2><p>Online booking is the quickest option, with text and phone support whenever you need it.</p></div><div class="booking-choice-grid"><a class="booking-choice-primary" href="${links.booking}">${icon("calendar")}<span><strong>Book Appointment</strong><small>Choose your service and time online</small></span>${icon("arrow")}</a><a href="${links.text}">${icon("message")}<span><strong>Text to book</strong><small>Start a conversation with the salon</small></span>${icon("arrow")}</a><a href="${links.call}">${icon("phone")}<span><strong>Call to book</strong><small>Speak directly with the salon</small></span>${icon("arrow")}</a></div></div></section>
+    <section class="section booking-choice" aria-labelledby="booking-choice-title"><div class="shell"><div class="section-heading centered-heading"><p class="eyebrow">Book your way</p><h2 id="booking-choice-title">Reserve your appointment online.</h2><p>Same-day times are often available on Square. If you want to come in right away, text us; calling is always an option too.</p></div><div class="booking-choice-grid"><a class="booking-choice-primary" href="${links.booking}">${icon("calendar")}<span><strong>Book Appointment</strong><small>Choose a time or join the Square waitlist</small></span>${icon("arrow")}</a><a ${smsAttrs("sameDay")}>${icon("message")}<span><strong>Text for now</strong><small>Ask about immediate availability</small></span>${icon("arrow")}</a><a href="${links.call}">${icon("phone")}<span><strong>Call the salon</strong><small>Speak directly with the studio</small></span>${icon("arrow")}</a></div></div></section>
     <section class="section social-section"><div class="shell social-card"><div><p class="eyebrow">Stay inspired</p><h2>Follow along for more nail ideas.</h2></div><div class="button-row"><a class="button button-secondary" href="${business.social.instagram}" ${externalAttrs}>${icon("instagram")} Instagram</a><a class="button button-secondary" href="${business.social.facebook}" ${externalAttrs}>${icon("facebook")} Facebook</a></div></div></section>`;
   return layout("visit", body, { bodyClass: "visit-page" });
 }

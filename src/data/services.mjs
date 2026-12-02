@@ -153,7 +153,7 @@ export const policies = [
   "The salon reserves the right to refuse or stop service at any time.",
   "No refunds are provided, but the team will work to resolve service-related concerns.",
   "The salon is not responsible for lost or stolen belongings.",
-  "Guests arriving more than 10 minutes late will be treated as walk-ins.",
+  "Guests arriving more than 10 minutes late should contact the studio to check whether their appointment can still be accommodated.",
   "Children ages 10 and under must be supervised at all times.",
   "Customers and staff must be treated with respect and kindness.",
 ];

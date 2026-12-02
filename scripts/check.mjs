@@ -1,7 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { business, links } from "../src/data/business.mjs";
+import { business, links, smsMessages } from "../src/data/business.mjs";
 import { serviceCategories } from "../src/data/services.mjs";
 import { homeGalleryFiles } from "../src/data/gallery.mjs";
 import { smsConsent } from "../src/data/sms.mjs";
@@ -19,13 +19,15 @@ const pagePaths = new Map([
   ["sms-terms/index.html", "/sms-terms/"],
 ]);
 const pages = await Promise.all(pageFiles.map(async (file) => ({ file, html: await readFile(path.join(dist, file), "utf8") })));
+const styles = await readFile(path.join(root, "src", "public", "styles.css"), "utf8");
+const appScript = await readFile(path.join(root, "src", "public", "app.js"), "utf8");
 const failures = [];
 
 function assert(condition, message) {
   if (!condition) failures.push(message);
 }
 
-const expectedUrls = [business.social.facebook, business.social.instagram, links.booking, links.text, links.call, links.directions];
+const expectedUrls = [business.social.facebook, business.social.instagram, links.booking, links.text, links.sameDayText, links.call, links.directions];
 assert(business.siteUrl === "https://utopiannailsstudio.com", "The canonical host must be the production root domain");
 const titles = new Set();
 const descriptions = new Set();
@@ -38,6 +40,13 @@ for (const expected of expectedUrls) {
 
 assert(pages.every(({ html }) => html.includes(`href="${links.booking}"`)), "Square online booking is not available on every page");
 assert(pages.every(({ html }) => !html.includes(`href="${links.booking}" target=`)), "Square booking links should open in the same tab");
+assert(pages.every(({ html }) => html.includes("data-sms-link")), "Text booking is not available on every page");
+for (const { file, html } of pages) {
+  const smsLinks = [...html.matchAll(/href="(sms:[^"]+)"/g)].map((match) => match[1]);
+  assert(smsLinks.length > 0 && smsLinks.every((href) => href.startsWith(`sms:${business.smsPhone.uri}`)), `${file}: a text button does not use the dedicated Square number`);
+  assert(smsLinks.every((href) => !href.includes(business.phone.uri)), `${file}: a text button still uses the calling number`);
+}
+assert(pages.every(({ html }) => !/walk-?ins?/i.test(html)), "Customer-facing walk-in wording is still present");
 
 for (const { file, html } of pages) {
   assert(html.includes(business.address.street), `${file}: current street address is missing`);
@@ -151,8 +160,25 @@ for (const file of ["services/index.html", "visit/index.html"]) {
 assert(homeHtml.includes("data-today-hours"), "Homepage is missing the current-day hours prompt");
 assert(homeHtml.includes(`data-time-zone="${business.timeZone}"`), "Homepage hours prompt is missing the salon timezone");
 for (const [page, html] of [["Homepage", homeHtml], ["Visit page", visitHtml]]) {
-  assert(html.includes(business.walkInsMessage), `${page} is missing the walk-ins message`);
+  assert(html.includes(business.sameDayMessage), `${page} is missing the same-day appointment message`);
+  assert(/same-day times are often available/i.test(html), `${page} does not explain that same-day appointments can usually be booked online`);
+  assert(/right away/i.test(html), `${page} does not reserve texting for immediate availability`);
+  assert(/waitlist/i.test(html) && html.includes(`href="${links.booking}"`), `${page} does not connect the Square booking flow to its waitlist`);
+  assert(/confirm your appointment before arriving/i.test(html), `${page} does not ask customers to confirm before arriving`);
 }
+assert(servicesHtml.includes("more than 10 minutes late") && servicesHtml.includes("contact the studio") && servicesHtml.includes("still be accommodated"), "Late-arrival policy does not preserve the grace period and contact-first process");
+assert(!/treated as walk-?ins?/i.test(servicesHtml), "Late-arrival policy still treats guests as walk-ins");
+assert(homeHtml.includes(links.sameDayText) && visitHtml.includes(links.sameDayText), "Same-day text template is missing from the primary booking experiences");
+assert(homeHtml.includes(links.text), "General booking text template is missing");
+assert(visitHtml.includes(business.smsPhone.display), "Visit page does not display the dedicated Square texting number");
+assert(links.call === `tel:${business.phone.uri}`, "Calling link no longer uses the salon phone number");
+assert(decodeURIComponent(links.sameDayText).includes(smsMessages.sameDay), "Same-day SMS body is not correctly encoded");
+assert(decodeURIComponent(links.text).includes(smsMessages.booking), "General booking SMS body is not correctly encoded");
+assert(/\.site-header\s*\{[^}]*position:\s*fixed/s.test(styles), "Site header is not fixed while scrolling");
+assert(/\.category-nav\s*\{[^}]*top:\s*var\(--header-offset\)/s.test(styles), "Service category navigation is not offset below the persistent header");
+assert(styles.includes("env(safe-area-inset-top)") && styles.includes("env(safe-area-inset-bottom)"), "Persistent navigation does not respect device safe areas");
+assert(appScript.includes("data-ios-href") && appScript.includes("maxTouchPoints"), "SMS links do not include the iOS-specific handoff");
+assert(appScript.includes("event.key !== \"Tab\"") && appScript.includes("setPageInert(true)"), "Mobile menu focus containment is missing");
 for (const [page, html] of [["Homepage", homeHtml], ["Gallery page", galleryHtml]]) {
   assert(html.includes(`class="instagram-link`) && html.includes(`href="${business.social.instagram}" target="_blank" rel="noopener noreferrer"`), `${page} is missing its Instagram callout`);
 }

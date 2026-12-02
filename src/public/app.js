@@ -2,27 +2,62 @@ import { isConfirmedEnrollment, normalizeUsMobile, sanitizeSource } from "./sms-
 
 const menuButton = document.querySelector("[data-menu-toggle]");
 const navigation = document.querySelector("[data-nav]");
+const pageRegions = document.querySelectorAll("main, .site-footer, .mobile-actions");
 
-function closeMenu() {
+function setPageInert(isInert) {
+  pageRegions.forEach((region) => { region.inert = isInert; });
+}
+
+function closeMenu({ restoreFocus = false } = {}) {
   if (!menuButton || !navigation) return;
   menuButton.setAttribute("aria-expanded", "false");
   menuButton.setAttribute("aria-label", "Open menu");
   navigation.classList.remove("is-open");
   document.body.classList.remove("menu-open");
+  setPageInert(false);
+  if (restoreFocus) menuButton.focus();
 }
 
 menuButton?.addEventListener("click", () => {
   const isOpen = menuButton.getAttribute("aria-expanded") === "true";
-  menuButton.setAttribute("aria-expanded", String(!isOpen));
-  menuButton.setAttribute("aria-label", isOpen ? "Open menu" : "Close menu");
-  navigation?.classList.toggle("is-open", !isOpen);
-  document.body.classList.toggle("menu-open", !isOpen);
+  if (isOpen) {
+    closeMenu({ restoreFocus: true });
+    return;
+  }
+  menuButton.setAttribute("aria-expanded", "true");
+  menuButton.setAttribute("aria-label", "Close menu");
+  navigation?.classList.add("is-open");
+  document.body.classList.add("menu-open");
+  setPageInert(true);
+  navigation?.querySelector("a")?.focus();
 });
 
 navigation?.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeMenu();
+  if (event.key === "Escape" && menuButton?.getAttribute("aria-expanded") === "true") {
+    closeMenu({ restoreFocus: true });
+    return;
+  }
+  if (event.key !== "Tab" || menuButton?.getAttribute("aria-expanded") !== "true") return;
+  const focusable = [menuButton, ...navigation.querySelectorAll("a")];
+  const currentIndex = focusable.indexOf(document.activeElement);
+  const nextIndex = event.shiftKey
+    ? (currentIndex <= 0 ? focusable.length - 1 : currentIndex - 1)
+    : (currentIndex >= focusable.length - 1 ? 0 : currentIndex + 1);
+  event.preventDefault();
+  focusable[nextIndex].focus();
 });
+
+const desktopNavigation = window.matchMedia("(min-width: 761px)");
+desktopNavigation.addEventListener?.("change", () => closeMenu());
+
+const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (isIos) {
+  document.querySelectorAll("[data-sms-link][data-ios-href]").forEach((link) => {
+    link.href = link.dataset.iosHref;
+  });
+}
 
 document.querySelectorAll("[data-year]").forEach((element) => {
   element.textContent = String(new Date().getFullYear());
