@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { galleryPage, homePage, privacyPage, servicesPage, smsOptInPage, smsTermsPage, visitPage } from "../src/site.mjs";
 import { business } from "../src/data/business.mjs";
 import { galleryImages } from "../src/data/gallery.mjs";
+import { stripWebpMetadata } from "./strip-webp-metadata.mjs";
 import { buildPhotoStudio } from "./build-photo-studio.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -13,17 +14,18 @@ await mkdir(path.join(dist, "assets", "gallery"), { recursive: true });
 await mkdir(path.join(dist, "sms-enrollment-proof"), { recursive: true });
 await rm(path.join(dist, "favicon.svg"), { force: true });
 
-async function copyIfChanged(source, destination) {
-  const sourceContent = await readFile(source);
+async function copyIfChanged(source, destination, transform) {
+  const original = await readFile(source);
+  const sourceContent = transform ? transform(original) : original;
   try {
     const existingContent = await readFile(destination);
     if (sourceContent.equals(existingContent)) return;
   } catch (error) {
-    if (error?.code === "EPERM") {
+    if (error?.code === "EPERM" && !transform) {
       console.warn(`Skipped locked asset already present in build: ${path.basename(destination)}`);
       return;
     }
-    // The destination does not exist yet.
+    if (transform && error?.code !== "ENOENT") throw error; // Never ship a stale, unsanitized copy.
   }
   await writeFile(destination, sourceContent);
 }
@@ -45,7 +47,7 @@ await Promise.all([
     path.join(root, "src", "public", "sms-enrollment-proof", file),
     path.join(dist, "sms-enrollment-proof", file),
   )),
-  ...galleryFiles.map((file) => copyIfChanged(path.join(gallerySource, file), path.join(dist, "assets", "gallery", file))),
+  ...galleryFiles.map((file) => copyIfChanged(path.join(gallerySource, file), path.join(dist, "assets", "gallery", file), stripWebpMetadata)),
 ]);
 
 if (process.env.PHOTO_STUDIO_BUILD === "true" || process.argv.includes("--photos")) {

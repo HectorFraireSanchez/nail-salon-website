@@ -284,10 +284,12 @@ export default {
       }
       if (!isRead(req)) return finish(allowed('GET, HEAD'));
       if (path === FEED) {
-        if (req.method === 'HEAD' && env.PHOTO_HOSTED_PREVIEW === 'true') {
-          return finish(new Response(null, { headers: {
-            'Cache-Control': 'no-store', 'X-Photo-Preview-Key-Check': await previewKeyReadiness(env)
-          } }));
+        if (req.method === 'HEAD') {
+          const readiness = await previewKeyReadiness(env);
+          const headers = { 'Cache-Control': 'no-store',
+            'X-Photo-Portal-Status': readiness === 'ready' ? 'ready' : 'unavailable' };
+          if (env.PHOTO_HOSTED_PREVIEW === 'true') headers['X-Photo-Preview-Key-Check'] = readiness;
+          return finish(new Response(null, { headers }));
         }
         return finish(await feed(env));
       }
