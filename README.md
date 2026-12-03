@@ -21,11 +21,11 @@ I supplied business information and assets, defined booking priorities, reviewed
 - **Put the selected task near the top.** Shortened mobile page introductions so pricing, photos, or visit details appear earlier. Made service-category links visibly interactive and horizontally scrollable. Kept photography in the two gallery areas to reduce decorative scrolling elsewhere.
 - **Match booking to actual operations.** Removed an inactive booking link and prioritized text/call initially. When the business adopted Square, made online booking primary while retaining text and phone support. A compact mobile bar keeps these actions available with space for device safe areas.
 - **Keep the architecture proportional.** I specified a preference for static, crawlable pages and external booking, with no custom scheduling backend. Codex selected the implementation within those constraints. Instagram and Google Maps use direct links; the gallery uses a native dialog lightbox without an additional library.
-- **Share business data across pages.** Shared modules drive contact details, weekly hours, directions, and structured metadata. Today's hours use the studio's time zone. Content updates remain manual: the business reference file, homepage featured prices, and full service menu must be kept in sync.
+- **Keep hours in one maintainable source.** [`src/data/business-hours.json`](src/data/business-hours.json) drives the live open/closed indicator, weekly lists, footer hours, special-hours notices, and structured data. A shared dependency-free utility performs all calculations in the salon's time zone.
 
 ## Technical overview
 
-- **Frontend:** semantic HTML, responsive CSS, vanilla JavaScript ES modules, and local WebP images. Includes keyboard controls, visible focus styles, reduced-motion support, and lazy loading.
+- **Frontend:** semantic HTML, responsive CSS, vanilla JavaScript ES modules, and local WebP images. Includes keyboard controls, visible focus styles, reduced-motion support, lazy loading, and a native accessible business-hours popover.
 - **Build:** dependency-free Node.js scripts render shared templates in [src/site.mjs](src/site.mjs) with structured content from [src/data/](src/data/).
 - **Hosting and version control:** Cloudflare Workers static assets, configured in [wrangler.jsonc](wrangler.jsonc), with Git and GitHub for source history.
 
@@ -37,11 +37,83 @@ Every page has a self-referencing HTTPS canonical, unique title/description, Ope
 
 `npm run check` runs static regression checks on generated HTML and local assets. Checks evolved alongside business requirements to reject obsolete contact details, require expected booking links, enforce production canonicals, and verify business identity across structured metadata. They also check service names and price strings, heading order, image attributes, and sitemap contents.
 
-`npm test` builds the site, runs the full static regression suite, and exercises phone normalization, source attribution sanitization, and strict backend-confirmation handling for SMS enrollment. Enrollment is disabled in normal builds. The separate Worker API and production launch procedure are documented in [docs/SMS-API.md](docs/SMS-API.md).
+`npm test` builds the site, runs the full static regression suite, exercises simulated business-hours boundaries and exceptions, and tests phone normalization, source attribution sanitization, and strict backend-confirmation handling for SMS enrollment. Enrollment is disabled in normal builds. The separate Worker API and production launch procedure are documented in [docs/SMS-API.md](docs/SMS-API.md).
 
 Twilio A2P enrollment evidence is published as unlinked static PNG files under `/sms-enrollment-proof/`. The countertop sign source and exact QR image are retained in [evidence/](evidence/) so the print asset can be regenerated and its destination verified.
 
 Browser interactions and live HTTP responses were checked separately during development. The static checks do not exercise Square booking or guarantee correct service-to-price associations and complete upgrade notes; those require content review.
+
+## Managing business hours
+
+[`src/data/business-hours.json`](src/data/business-hours.json) is the authoritative hours configuration. Do not copy hours into templates, CSS, or another data file. All dates are interpreted in `America/Chicago`; use 24-hour `HH:MM` times and `YYYY-MM-DD` dates.
+
+### Regular weekly hours
+
+Each weekday contains zero or more operating periods. An empty array means closed:
+
+```json
+"monday": [],
+"tuesday": [
+  { "opens": "10:00", "closes": "19:00" }
+]
+```
+
+For a split day, add multiple non-overlapping periods in chronological order:
+
+```json
+"thursday": [
+  { "opens": "10:00", "closes": "13:00" },
+  { "opens": "14:00", "closes": "19:00" }
+]
+```
+
+### Holiday closure
+
+Add a date-specific closure to `specialHours`:
+
+```json
+{
+  "date": "2027-12-25",
+  "label": "Christmas Day",
+  "closed": true
+}
+```
+
+### Special opening or closing time
+
+Add the complete schedule for that date. It replaces—not supplements—the regular weekday schedule:
+
+```json
+{
+  "date": "2027-12-24",
+  "label": "Christmas Eve hours",
+  "periods": [
+    { "opens": "10:00", "closes": "15:00" }
+  ]
+}
+```
+
+### Multi-day temporary closure
+
+Add an inclusive date range to `temporaryClosures`:
+
+```json
+{
+  "startDate": "2027-07-01",
+  "endDate": "2027-07-05",
+  "label": "Studio closure"
+}
+```
+
+Temporary closures take priority over date-specific special hours; special hours take priority over the regular week. Once an exception's date has passed, status calculations automatically return to the regular schedule. Past entries may be removed later for housekeeping but do not affect the live indicator.
+
+After editing hours:
+
+1. Run `npm test` to validate the configuration, generated pages, structured data, and date/time edge cases.
+2. Review the Home and Visit pages locally with `npm run dev`.
+3. Commit and push the change through the normal repository workflow.
+4. Build and deploy the `dist` assets through the existing Cloudflare Workers workflow (`npx wrangler deploy` when deploying manually).
+5. Make the matching update in Google Business Profile and Square so all three customer-facing schedules agree. The website does not synchronize with either service automatically.
 
 ## Agent-assisted development
 

@@ -1,10 +1,11 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { business, links, smsMessages } from "../src/data/business.mjs";
+import { business, businessHours, links, smsMessages } from "../src/data/business.mjs";
 import { serviceCategories } from "../src/data/services.mjs";
 import { homeGalleryFiles } from "../src/data/gallery.mjs";
 import { smsConsent } from "../src/data/sms.mjs";
+import { dayLabel, getRegularHoursRows, validateBusinessHoursConfig } from "../src/public/business-hours.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -28,6 +29,8 @@ function assert(condition, message) {
 }
 
 const expectedUrls = [business.social.facebook, business.social.instagram, links.booking, links.text, links.sameDayText, links.call, links.directions];
+assert(validateBusinessHoursConfig(businessHours).length === 0, `Business-hours configuration is invalid: ${validateBusinessHoursConfig(businessHours).join(" ")}`);
+assert(business.timeZone === businessHours.timeZone, "Business timezone must come from the centralized hours configuration");
 assert(business.siteUrl === "https://utopiannailsstudio.com", "The canonical host must be the production root domain");
 const titles = new Set();
 const descriptions = new Set();
@@ -112,11 +115,14 @@ for (const { file, html } of pages) {
     assert(parsed.containedInPlace?.name === business.locationName, `${file}: schema Phenix Salon Suites location is missing`);
     assert(parsed.containedInPlace?.["@type"] === "Place", `${file}: containing building should not create another business entity`);
     assert(JSON.stringify(parsed.sameAs) === JSON.stringify([business.social.facebook, business.social.instagram]), `${file}: incorrect official social profiles`);
-    assert(parsed.openingHoursSpecification?.length === business.hours.length, `${file}: incomplete weekly hours`);
-    for (const day of business.hours) {
-      const hours = parsed.openingHoursSpecification?.filter((entry) => entry.dayOfWeek === `https://schema.org/${day.day}`) ?? [];
-      assert(hours.length === 1 && hours[0]["@type"] === "OpeningHoursSpecification" && hours[0].opens === (day.closed ? "00:00" : day.opens) && hours[0].closes === (day.closed ? "00:00" : day.closes), `${file}: incorrect ${day.day} hours`);
+    const regularPeriods = getRegularHoursRows(businessHours).flatMap((entry) => entry.periods.map((period) => ({ day: entry.day, ...period })));
+    assert(parsed.openingHoursSpecification?.length === regularPeriods.length, `${file}: incomplete weekly hours`);
+    for (const period of regularPeriods) {
+      const hours = parsed.openingHoursSpecification?.filter((entry) => entry.dayOfWeek === `https://schema.org/${dayLabel(period.day)}` && entry.opens === period.opens && entry.closes === period.closes) ?? [];
+      assert(hours.length === 1 && hours[0]["@type"] === "OpeningHoursSpecification", `${file}: incorrect ${dayLabel(period.day)} hours`);
     }
+    const expectedSpecialCount = (businessHours.specialHours || []).reduce((count, entry) => count + (entry.closed ? 1 : entry.periods.length), 0) + (businessHours.temporaryClosures || []).length;
+    assert((parsed.specialOpeningHoursSpecification?.length || 0) === expectedSpecialCount, `${file}: structured special hours do not match the central configuration`);
     const websites = entities.filter((entity) => entity["@type"] === "WebSite");
     assert(websites.length === (file === "index.html" ? 1 : 0), `${file}: incorrect WebSite entity count`);
     if (file === "index.html") {
@@ -157,8 +163,9 @@ for (const file of ["services/index.html", "visit/index.html"]) {
   const html = pages.find((page) => page.file === file).html;
   assert(!html.includes("/assets/gallery/"), `${file}: contains photography outside an approved gallery area`);
 }
-assert(homeHtml.includes("data-today-hours"), "Homepage is missing the current-day hours prompt");
-assert(homeHtml.includes(`data-time-zone="${business.timeZone}"`), "Homepage hours prompt is missing the salon timezone");
+assert(homeHtml.includes("data-hours-widget") && homeHtml.includes("data-hours-config"), "Homepage is missing the dynamic business-hours widget");
+assert(homeHtml.includes("popover") && homeHtml.includes("aria-expanded=\"false\""), "Homepage hours panel is missing native popover or expanded-state semantics");
+assert(decodeURIComponent(homeHtml).includes(JSON.stringify(businessHours).slice(1, -1)), "Homepage hours widget does not contain the centralized schedule");
 for (const [page, html] of [["Homepage", homeHtml], ["Visit page", visitHtml]]) {
   assert(html.includes(business.sameDayMessage), `${page} is missing the same-day appointment message`);
   assert(/same-day times are often available/i.test(html), `${page} does not explain that same-day appointments can usually be booked online`);
@@ -183,10 +190,9 @@ for (const [page, html] of [["Homepage", homeHtml], ["Gallery page", galleryHtml
   assert(html.includes(`class="instagram-link`) && html.includes(`href="${business.social.instagram}" target="_blank" rel="noopener noreferrer"`), `${page} is missing its Instagram callout`);
 }
 assert(visitHtml.includes("visit-mobile-essentials"), "Visit page is missing the mobile essentials block");
-assert(visitHtml.includes("data-today-hours"), "Visit page is missing the current-day hours prompt");
-for (const entry of business.hours) {
-  assert(decodeURIComponent(homeHtml).includes(`\"day\":\"${entry.day}\",\"display\":\"${entry.display}\"`), `Homepage hours prompt is missing ${entry.day}`);
-}
+assert(visitHtml.includes("data-hours-widget"), "Visit page is missing the dynamic business-hours widget");
+assert(visitHtml.includes('id="hours"'), "Visit page is missing the business-hours anchor");
+assert(pages.every(({ html }) => html.includes("footer-hours")), "Every footer must use the centralized compact hours list");
 
 assert(smsHtml.includes('name="phone"') && smsHtml.includes('type="tel"'), "SMS form is missing its mobile phone field");
 assert(smsHtml.includes(smsConsent.informational), "SMS form is missing the approved informational consent language");
@@ -223,7 +229,7 @@ for (const category of serviceCategories) {
   }
 }
 
-for (const requiredFile of ["robots.txt", "sitemap.xml"]) {
+for (const requiredFile of ["robots.txt", "sitemap.xml", "assets/business-hours.js"]) {
   try { await access(path.join(dist, requiredFile)); } catch { failures.push(`Missing production file: ${requiredFile}`); }
 }
 

@@ -219,6 +219,50 @@ try {
       assert(initial.menuVisible === (width <= 760), `${label}: mobile menu visibility is incorrect`, failures);
       assert(initial.bottomBarVisible === (width <= 760), `${label}: mobile booking bar visibility is incorrect`, failures);
 
+      if (pagePath === "/" || pagePath === "/visit/") {
+        const hoursPanel = await evaluate(devtools, `new Promise((resolve) => {
+          const widget = document.querySelector("[data-hours-widget]");
+          const button = widget?.querySelector("[data-hours-summary]");
+          const panel = widget?.querySelector("[data-hours-panel]");
+          button?.click();
+          setTimeout(() => {
+            const rect = panel?.getBoundingClientRect();
+            resolve({
+              state: widget?.dataset.hoursState,
+              status: widget?.querySelector("[data-hours-status]")?.textContent,
+              detail: widget?.querySelector("[data-hours-detail]")?.textContent,
+              open: panel?.matches(":popover-open"),
+              expanded: button?.getAttribute("aria-expanded"),
+              rows: panel?.querySelectorAll("[data-hours-day]").length,
+              todayRows: panel?.querySelectorAll("[data-hours-day].is-today").length,
+              visitLink: panel?.querySelector(".hours-panel-link")?.getAttribute("href"),
+              withinViewport: rect && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight,
+            });
+          }, 220);
+        })`);
+        assert(["open", "closed", "opening-soon", "closing-soon"].includes(hoursPanel.state), `${label}: business status state is missing`, failures);
+        assert(hoursPanel.status && hoursPanel.detail, `${label}: dynamic business status copy is missing`, failures);
+        assert(hoursPanel.open && hoursPanel.expanded === "true", `${label}: hours panel did not open with expanded semantics`, failures);
+        assert(hoursPanel.rows === 7 && hoursPanel.todayRows === 1, `${label}: weekly hours or current-day emphasis is incomplete`, failures);
+        assert(hoursPanel.visitLink === "/visit/#hours", `${label}: hours panel Visit link is incorrect`, failures);
+        assert(hoursPanel.withinViewport, `${label}: hours panel is clipped outside the viewport`, failures);
+
+        const escapeKey = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 };
+        await devtools.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...escapeKey });
+        await devtools.send("Input.dispatchKeyEvent", { type: "keyUp", ...escapeKey });
+        await delay(180);
+        const escapeClosed = await evaluate(devtools, `!document.querySelector("[data-hours-panel]").matches(":popover-open") && document.querySelector("[data-hours-summary]").getAttribute("aria-expanded") === "false"`);
+        assert(escapeClosed, `${label}: Escape did not close the hours panel`, failures);
+
+        await evaluate(devtools, `document.querySelector("[data-hours-summary]").click()`);
+        await delay(180);
+        await devtools.send("Input.dispatchMouseEvent", { type: "mousePressed", x: width - 3, y: Math.round(height / 2), button: "left", clickCount: 1 });
+        await devtools.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: width - 3, y: Math.round(height / 2), button: "left", clickCount: 1 });
+        await delay(180);
+        const outsideClosed = await evaluate(devtools, `!document.querySelector("[data-hours-panel]").matches(":popover-open")`);
+        assert(outsideClosed, `${label}: outside click did not close the hours panel`, failures);
+      }
+
       const scrolled = await evaluate(devtools, `new Promise((resolve) => {
         window.scrollTo(0, Math.min(900, Math.max(0, document.documentElement.scrollHeight - innerHeight)));
         requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -286,6 +330,10 @@ try {
   await devtools.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false, screenWidth: 1440, screenHeight: 1000 });
   await navigate(devtools, `${baseUrl}/`);
   await screenshot(devtools, "home-desktop-1440.png");
+  await evaluate(devtools, `document.querySelector("[data-hours-summary]").click()`);
+  await delay(220);
+  await screenshot(devtools, "hours-panel-desktop-1440.png");
+  await evaluate(devtools, `document.querySelector("[data-hours-panel]").hidePopover()`);
   await evaluate(devtools, "window.scrollTo(0, 900)");
   await delay(160);
   await screenshot(devtools, "home-sticky-desktop-1440.png");
@@ -300,6 +348,10 @@ try {
   const iosSms = await evaluate(devtools, `document.querySelector("[data-sms-link]").getAttribute("href")`);
   assert(iosSms.startsWith("sms:+18448261357&body="), "iOS SMS link did not switch to the Square number and iOS separator", failures);
   await screenshot(devtools, "home-mobile-390.png");
+  await evaluate(devtools, `document.querySelector("[data-hours-summary]").click()`);
+  await delay(220);
+  await screenshot(devtools, "hours-panel-mobile-390.png");
+  await evaluate(devtools, `document.querySelector("[data-hours-panel]").hidePopover()`);
 
   await navigate(devtools, `${baseUrl}/services/`);
   await evaluate(devtools, "window.scrollTo(0, 900)");
@@ -323,7 +375,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(`Browser QA passed for ${pages.length} pages at ${viewports.length} viewport widths.`);
-    console.log(`Verified sticky navigation, mobile menu behavior, service anchors, lightbox controls, booking links, SMS platform variants, and horizontal overflow.`);
+    console.log(`Verified dynamic hours and popover behavior, sticky navigation, mobile menu behavior, service anchors, lightbox controls, booking links, SMS platform variants, and horizontal overflow.`);
     console.log(`Saved screenshots to ${outputDirectory}`);
   }
 } finally {

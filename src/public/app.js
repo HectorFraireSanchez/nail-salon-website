@@ -1,4 +1,5 @@
 import { isConfirmedEnrollment, normalizeUsMobile, sanitizeSource } from "./sms-utils.js";
+import { getBusinessStatus, getZonedDateTime } from "./business-hours.js";
 
 const menuButton = document.querySelector("[data-menu-toggle]");
 const navigation = document.querySelector("[data-nav]");
@@ -63,24 +64,90 @@ document.querySelectorAll("[data-year]").forEach((element) => {
   element.textContent = String(new Date().getFullYear());
 });
 
-document.querySelectorAll("[data-today-hours]").forEach((todayHours) => {
-  try {
-    const salonDay = new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      timeZone: todayHours.dataset.timeZone,
-    }).format(new Date());
-    const schedule = JSON.parse(decodeURIComponent(todayHours.dataset.hours));
-    const hours = schedule.find((entry) => entry.day === salonDay);
-    const label = todayHours.querySelector("[data-today-hours-label]");
+const hoursWidgets = [...document.querySelectorAll("[data-hours-widget]")];
 
-    if (hours && label) {
-      label.textContent = hours.closed ? "Closed today" : `Open today · ${hours.display}`;
-      todayHours.classList.toggle("is-closed", hours.closed);
+function updateHoursNotices(localDateKey) {
+  document.querySelectorAll("[data-hours-notices]").forEach((container) => {
+    let visibleCount = 0;
+    container.querySelectorAll("[data-hours-notice]").forEach((notice) => {
+      const visible = notice.dataset.endDate >= localDateKey;
+      notice.hidden = !visible;
+      if (visible) visibleCount += 1;
+    });
+    container.hidden = visibleCount === 0;
+  });
+}
+
+function markCurrentDay(day) {
+  document.querySelectorAll("[data-hours-day]").forEach((row) => {
+    row.classList.toggle("is-today", row.dataset.hoursDay === day);
+  });
+}
+
+function updateBusinessHours(now = new Date()) {
+  let currentLocal = null;
+  hoursWidgets.forEach((widget) => {
+    try {
+      const config = JSON.parse(decodeURIComponent(widget.dataset.hoursConfig));
+      const result = getBusinessStatus(config, now);
+      currentLocal = result.local;
+      widget.dataset.hoursState = result.state;
+      widget.querySelector("[data-hours-status]").textContent = result.status;
+      widget.querySelector("[data-hours-detail]").textContent = result.detail;
+      widget.querySelector("[data-hours-summary]").setAttribute("aria-label", result.label);
+    } catch {
+      // Keep the server-rendered schedule and useful Visit link if status calculation is unavailable.
     }
-  } catch {
-    // Keep the useful link to the full hours list if local date formatting is unavailable.
+  });
+
+  if (!currentLocal && hoursWidgets[0]) {
+    try {
+      const config = JSON.parse(decodeURIComponent(hoursWidgets[0].dataset.hoursConfig));
+      currentLocal = getZonedDateTime(now, config.timeZone);
+    } catch {
+      // Leave the regular schedule readable without current-day emphasis.
+    }
   }
+  if (currentLocal) {
+    markCurrentDay(currentLocal.day);
+    updateHoursNotices(currentLocal.dateKey);
+  }
+}
+
+function positionHoursPanel(widget) {
+  const summary = widget.querySelector("[data-hours-summary]");
+  const panel = widget.querySelector("[data-hours-panel]");
+  if (!summary || !panel) return;
+  const summaryRect = summary.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  const edge = 12;
+  const gap = 8;
+  const left = Math.max(edge, Math.min(summaryRect.left, window.innerWidth - panelRect.width - edge));
+  const preferredTop = summaryRect.bottom + gap;
+  const top = Math.max(edge, Math.min(preferredTop, window.innerHeight - panelRect.height - edge));
+  panel.style.left = `${left}px`;
+  panel.style.top = `${top}px`;
+}
+
+hoursWidgets.forEach((widget) => {
+  const summary = widget.querySelector("[data-hours-summary]");
+  const panel = widget.querySelector("[data-hours-panel]");
+  panel?.addEventListener("toggle", (event) => {
+    const expanded = event.newState === "open";
+    summary?.setAttribute("aria-expanded", String(expanded));
+    if (expanded) requestAnimationFrame(() => positionHoursPanel(widget));
+  });
 });
+
+window.addEventListener("resize", () => {
+  hoursWidgets.forEach((widget) => {
+    const panel = widget.querySelector("[data-hours-panel]");
+    if (panel?.matches(":popover-open")) positionHoursPanel(widget);
+  });
+});
+
+updateBusinessHours();
+if (hoursWidgets.length) window.setInterval(updateBusinessHours, 30_000);
 
 const lightbox = document.querySelector("[data-lightbox]");
 if (lightbox instanceof HTMLDialogElement) {

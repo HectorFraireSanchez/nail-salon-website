@@ -2,15 +2,9 @@ Business Name: Utopian Nails
 Website: https://utopiannailsstudio.com
 Address: 6201 Sunset Dr Suite 650 Studio 104, Fort Worth, TX 76116
 Location note: Small nail studio located in Phenix Salon Suites of Camp Bowie, Studio 104
-Phone Number (text or call for booking): +1 (682) 559-4401
+Phone Number (calls): +1 (682) 559-4401
+Square Business Number (texts): +1 (844) 826-1357
 Email: utopiannailsdfw@gmail.com
 Facebook: https://www.facebook.com/utopiannailsspa
 Instagram: https://instagram.com/utopiannailsstudio
-Hours:
-	Monday: Closed
-	Tuesday: 10 AM - 7 PM
-	Wednesday: 10 AM - 7 PM
-	Thursday: 10 AM - 7 PM
-	Friday: 10 AM - 7 PM
-	Saturday: 9:30 AM - 6 PM
-    Sunday: 11 AM - 5 PM
+Hours: Managed exclusively in src/data/business-hours.json. See README.md for regular hours, special hours, and temporary closure examples.

@@ -37,6 +37,7 @@ await Promise.all([
   copyIfChanged(path.join(root, "logo.png"), path.join(dist, "assets", "logo.png")),
   copyIfChanged(path.join(root, "src", "public", "styles.css"), path.join(dist, "assets", "styles.css")),
   copyIfChanged(path.join(root, "src", "public", "app.js"), path.join(dist, "assets", "app.js")),
+  copyIfChanged(path.join(root, "src", "public", "business-hours.js"), path.join(dist, "assets", "business-hours.js")),
   copyIfChanged(path.join(root, "src", "public", "sms-utils.js"), path.join(dist, "assets", "sms-utils.js")),
   ...evidenceFiles.map((file) => copyIfChanged(
     path.join(root, "src", "public", "sms-enrollment-proof", file),

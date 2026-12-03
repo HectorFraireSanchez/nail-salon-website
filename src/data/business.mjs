@@ -1,3 +1,5 @@
+import { businessHours } from "./hours.mjs";
+
 export const business = {
   name: "Utopian Nails",
   legalDisplayName: "Utopian Nails",
@@ -21,22 +23,15 @@ export const business = {
     uri: "+18448261357",
   },
   email: "utopiannailsdfw@gmail.com",
-  timeZone: "America/Chicago",
+  timeZone: businessHours.timeZone,
   sameDayMessage: "Same-day appointments welcome",
   social: {
     facebook: "https://www.facebook.com/utopiannailsspa",
     instagram: "https://instagram.com/utopiannailsstudio",
   },
-  hours: [
-    { day: "Monday", short: "Mon", display: "Closed", closed: true },
-    { day: "Tuesday", short: "Tue", display: "10 AM – 7 PM", opens: "10:00", closes: "19:00" },
-    { day: "Wednesday", short: "Wed", display: "10 AM – 7 PM", opens: "10:00", closes: "19:00" },
-    { day: "Thursday", short: "Thu", display: "10 AM – 7 PM", opens: "10:00", closes: "19:00" },
-    { day: "Friday", short: "Fri", display: "10 AM – 7 PM", opens: "10:00", closes: "19:00" },
-    { day: "Saturday", short: "Sat", display: "9:30 AM – 6 PM", opens: "09:30", closes: "18:00" },
-    { day: "Sunday", short: "Sun", display: "11 AM – 5 PM", opens: "11:00", closes: "17:00" },
-  ],
 };
+
+export { businessHours };
 
 export const smsMessages = {
   booking: `Hi! I'd like help booking a nail appointment.\n\nName:\nService:\nPreferred date or timeframe:`,

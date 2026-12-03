@@ -1,7 +1,8 @@
-import { business, links } from "./data/business.mjs";
+import { business, businessHours, links } from "./data/business.mjs";
 import { serviceCategories, popularServices, policies } from "./data/services.mjs";
 import { galleryImages, homeGalleryFiles, reviews } from "./data/gallery.mjs";
 import { smsConsent, smsProgram } from "./data/sms.mjs";
+import { dayLabel, formatPeriods, getRegularHoursRows } from "./public/business-hours.js";
 
 const icon = (name) => {
   const paths = {
@@ -16,20 +17,53 @@ const icon = (name) => {
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    chevron: '<path d="m8 10 4 4 4-4"/>',
   };
   return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 };
 
 const externalAttrs = 'target="_blank" rel="noopener noreferrer"';
 const homeGallery = homeGalleryFiles.map((file) => galleryImages.find((image) => image.file === file));
-const encodedHours = encodeURIComponent(JSON.stringify(business.hours.map(({ day, display, closed }) => ({ day, display, closed: Boolean(closed) }))));
+const encodedHoursConfig = encodeURIComponent(JSON.stringify(businessHours));
+let hoursWidgetCount = 0;
 
-function todayHoursStatus({ className = "hero-hours", linkToHours = false } = {}) {
-  const tag = linkToHours ? "a" : "p";
-  const href = linkToHours ? ' href="/visit/"' : "";
-  return `<${tag} class="${className}"${href} data-today-hours data-hours="${encodedHours}" data-time-zone="${business.timeZone}">
-    ${icon("clock")}<span data-today-hours-label>View today’s salon hours</span>
-  </${tag}>`;
+function specialHoursNotices() {
+  const dateLabel = (startDate, endDate = startDate) => {
+    const format = (dateKey) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${dateKey}T12:00:00Z`));
+    return startDate === endDate ? format(startDate) : `${format(startDate)} – ${format(endDate)}`;
+  };
+  const notices = [
+    ...(businessHours.specialHours || []).map((entry) => ({
+      startDate: entry.date,
+      endDate: entry.date,
+      label: entry.label || (entry.closed ? "Special closure" : "Special hours"),
+      hours: entry.closed ? "Closed" : formatPeriods(entry.periods),
+    })),
+    ...(businessHours.temporaryClosures || []).map((entry) => ({
+      startDate: entry.startDate,
+      endDate: entry.endDate,
+      label: entry.label || "Temporary closure",
+      hours: "Closed",
+    })),
+  ];
+  if (!notices.length) return "";
+  return `<div class="hours-notices" data-hours-notices hidden><p>Upcoming changes</p><ul>${notices.map((notice) => `<li data-hours-notice data-start-date="${notice.startDate}" data-end-date="${notice.endDate}" hidden><span>${dateLabel(notice.startDate, notice.endDate)}</span><strong>${notice.hours}</strong><small>${notice.label}</small></li>`).join("")}</ul></div>`;
+}
+
+function todayHoursStatus({ className = "hero-hours" } = {}) {
+  hoursWidgetCount += 1;
+  const panelId = `hours-panel-${hoursWidgetCount}`;
+  return `<div class="hours-widget" data-hours-widget data-hours-config="${encodedHoursConfig}">
+    <button class="${className}" type="button" popovertarget="${panelId}" aria-expanded="false" data-hours-summary>
+      <span class="hours-state-dot" aria-hidden="true"></span>${icon("clock")}<span class="hours-summary-label" aria-live="polite"><strong data-hours-status>Business hours</strong><span aria-hidden="true"> · </span><span data-hours-detail>View schedule</span></span>${icon("chevron")}
+    </button>
+    <div class="hours-panel" id="${panelId}" popover aria-label="Utopian Nails business hours" data-hours-panel>
+      <div class="hours-panel-heading"><p>Weekly hours</p><span>Times shown in Fort Worth</span></div>
+      ${hoursList(false)}
+      ${specialHoursNotices()}
+      <a class="hours-panel-link" href="/visit/#hours">View hours and location</a>
+    </div>
+  </div>`;
 }
 
 function sameDayStatus(className = "same-day-status") {
@@ -88,15 +122,33 @@ const pageMeta = {
 };
 
 function structuredData(meta) {
-  const openingHoursSpecification = business.hours
-    .map((entry) => ({
+  const openingHoursSpecification = getRegularHoursRows(businessHours).flatMap((entry) => entry.periods.map((period) => ({
+    "@type": "OpeningHoursSpecification",
+    dayOfWeek: `https://schema.org/${dayLabel(entry.day)}`,
+    opens: period.opens,
+    closes: period.closes,
+  })));
+  const specialOpeningHoursSpecification = [
+    ...(businessHours.specialHours || []).flatMap((entry) => {
+      const periods = entry.closed ? [{ opens: "00:00", closes: "00:00" }] : entry.periods;
+      return periods.map((period) => ({
+        "@type": "OpeningHoursSpecification",
+        validFrom: entry.date,
+        validThrough: entry.date,
+        opens: period.opens,
+        closes: period.closes,
+      }));
+    }),
+    ...(businessHours.temporaryClosures || []).map((entry) => ({
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: `https://schema.org/${entry.day}`,
-      opens: entry.closed ? "00:00" : entry.opens,
-      closes: entry.closed ? "00:00" : entry.closes,
-    }));
+      validFrom: entry.startDate,
+      validThrough: entry.endDate,
+      opens: "00:00",
+      closes: "00:00",
+    })),
+  ];
 
-  return JSON.stringify({
+  const salon = {
     "@context": "https://schema.org",
     "@type": "NailSalon",
     "@id": `${business.siteUrl}/#salon`,
@@ -123,7 +175,9 @@ function structuredData(meta) {
     },
     openingHoursSpecification,
     sameAs: [business.social.facebook, business.social.instagram],
-  }).replace(/</g, "\\u003c");
+  };
+  if (specialOpeningHoursSpecification.length) salon.specialOpeningHoursSpecification = specialOpeningHoursSpecification;
+  return JSON.stringify(salon).replace(/</g, "\\u003c");
 }
 
 function header(active) {
@@ -162,7 +216,8 @@ function mobileActions() {
 }
 
 function hoursList(compact = false) {
-  return `<dl class="hours-list${compact ? " hours-list-compact" : ""}">${business.hours.map((entry) => `<div><dt>${entry.day}</dt><dd>${entry.display}</dd></div>`).join("")}</dl>`;
+  const rows = getRegularHoursRows(businessHours, { groupConsecutive: compact });
+  return `<dl class="hours-list${compact ? " hours-list-compact" : ""}"${compact ? "" : " data-hours-list"}>${rows.map((entry) => `<div${compact ? "" : ` data-hours-day="${entry.day}"`}><dt>${entry.label}</dt><dd>${formatPeriods(entry.periods)}</dd></div>`).join("")}</dl>`;
 }
 
 function footer() {
@@ -191,6 +246,7 @@ function footer() {
         <address>
           <a href="${links.directions}" ${externalAttrs}>Located in<br /><strong>${business.locationName}</strong><br />${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}</a>
         </address>
+        <div class="footer-hours">${hoursList(true)}</div>
         <a class="footer-contact" href="${links.call}">${business.phone.display}</a>
         <a class="footer-contact footer-email" href="${links.email}">${business.email}</a>
       </div>
@@ -285,7 +341,7 @@ export function homePage() {
           <p class="eyebrow">Personal nail studio · Fort Worth, Texas</p>
           <h1>A little escape.<br /><em>A beautiful finish.</em></h1>
           <p class="hero-lede">From polished classics to bold nail art, enjoy thoughtful care in a relaxed, personal studio setting.</p>
-          <div class="hero-status-row">${todayHoursStatus({ linkToHours: true })}${sameDayStatus()}</div>
+          <div class="hero-status-row">${todayHoursStatus()}${sameDayStatus()}</div>
           <p class="hero-booking-note">Same-day times are often available—book yours online, or join the Square waitlist if needed. Want to come in right away? Text us to check the soonest opening. Please confirm your appointment before arriving.</p>
           <div class="button-row hero-actions">
             <a class="button button-primary hero-book" href="${links.booking}">${icon("calendar")} Book Appointment</a>
@@ -390,7 +446,7 @@ export function visitPage() {
     <section class="page-hero visit-page-hero"><div class="shell page-hero-grid"><div class="visit-hero-copy"><p class="eyebrow">Visit ${business.name}</p><h1>Come in, settle down, <em>leave polished.</em></h1><p class="visit-intro">Utopian Nails is a small, welcoming nail studio located in ${business.locationName}. Enter the salon suites and look for Studio 104.</p>${sameDayStatus("visit-same-day")}<p class="visit-booking-note">Same-day times are often available to book online. If you want to come in right away, text us to check the soonest opening. Please confirm your appointment before arriving.</p><div class="visit-mobile-essentials"><a class="visit-mobile-address" href="${links.directions}" ${externalAttrs}>${icon("map")}<span>Located in<br /><strong>${business.locationName}</strong><br />${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}</span></a>${todayHoursStatus({ className: "visit-today-hours" })}<a class="button button-light" href="${links.directions}" ${externalAttrs}>Get directions ${icon("arrow")}</a></div><div class="button-row visit-desktop-actions"><a class="button button-primary" href="${links.booking}">${icon("calendar")} Book Appointment</a><a class="button button-secondary" ${smsAttrs("sameDay")}>${icon("message")} Text for Now</a><a class="button button-tertiary-light" href="${links.call}">${icon("phone")} Call</a></div></div></div></section>
     <section class="section contact-section" aria-label="Visit details"><div class="shell contact-grid">
       <div class="contact-card contact-card-location"><p class="eyebrow">Located in</p><h2 id="contact-title">${business.locationName}</h2><address>${business.address.street}<br />${business.address.city}, ${business.address.state} ${business.address.postalCode}</address><a class="text-link" href="${links.directions}" ${externalAttrs}>Open Utopian Nails in Google Maps ${icon("arrow")}</a></div>
-      <div class="contact-card contact-card-hours"><p class="eyebrow">Weekly hours</p>${hoursList()}</div>
+      <div class="contact-card contact-card-hours" id="hours"><p class="eyebrow">Weekly hours</p>${hoursList()}${specialHoursNotices()}</div>
       <div class="contact-card"><p class="eyebrow">Get in touch</p><div class="contact-links"><a href="${links.booking}">${icon("calendar")}<span><small>Preferred booking method</small>Book appointment online</span></a><a ${smsAttrs()}>${icon("message")}<span><small>Booking help by text</small>${business.smsPhone.display}</span></a><a href="${links.call}">${icon("phone")}<span><small>Call the salon</small>${business.phone.display}</span></a><a href="${links.email}">${icon("mail")}<span><small>Email</small>${business.email}</span></a></div></div>
     </div></section>
     <section class="section booking-choice" aria-labelledby="booking-choice-title"><div class="shell"><div class="section-heading centered-heading"><p class="eyebrow">Book your way</p><h2 id="booking-choice-title">Reserve your appointment online.</h2><p>Same-day times are often available on Square. If you want to come in right away, text us; calling is always an option too.</p></div><div class="booking-choice-grid"><a class="booking-choice-primary" href="${links.booking}">${icon("calendar")}<span><strong>Book Appointment</strong><small>Choose a time or join the Square waitlist</small></span>${icon("arrow")}</a><a ${smsAttrs("sameDay")}>${icon("message")}<span><strong>Text for now</strong><small>Ask about immediate availability</small></span>${icon("arrow")}</a><a href="${links.call}">${icon("phone")}<span><strong>Call the salon</strong><small>Speak directly with the studio</small></span>${icon("arrow")}</a></div></div></section>
