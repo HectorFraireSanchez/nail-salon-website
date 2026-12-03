@@ -19,5 +19,8 @@
   "devDependencies": {
     "heic-to": "1.6.7",
     "wrangler": "4.170.0"
+  },
+  "overrides": {
+    "ws": "8.23.0"
   }
 }
