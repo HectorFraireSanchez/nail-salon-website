@@ -256,8 +256,17 @@ export default {
     const path = url.pathname;
     const priv = path === STUDIO || path.startsWith(STUDIO + '/');
     const publicApi = path === FEED || path === PUBLIC || path.startsWith(PUBLIC + '/');
-    if (!priv && !publicApi) return env.ASSETS.fetch(req);
-    const finish = res => forHead(req, priv ? protect(res) : res);
+    const finish = res => {
+      if (priv) return forHead(req, protect(res));
+      if (env.PHOTO_HOSTED_PREVIEW !== 'true') return forHead(req, res);
+      const headers = new Headers(res.headers);
+      headers.set('X-Robots-Tag', 'noindex, nofollow');
+      return forHead(req, new Response(res.body, { status: res.status, headers }));
+    };
+    if (!priv && !publicApi) {
+      const asset = await env.ASSETS.fetch(req);
+      return env.PHOTO_HOSTED_PREVIEW === 'true' ? finish(asset) : asset;
+    }
     if (env.PHOTO_ENABLED !== 'true' || !env.PHOTO_DB || !env.PHOTO_BUCKET) return finish(json({ error: 'Not found.' }, 404));
     try {
       if (priv) {

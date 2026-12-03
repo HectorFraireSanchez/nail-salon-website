@@ -44,9 +44,9 @@ const config = {
   assets: {
     directory: "./dist",
     binding: "ASSETS",
-    run_worker_first: ["/photo-studio", "/photo-studio/*", "/api/studio-photos", "/studio-photos/*"],
+    run_worker_first: preview ? true : ["/photo-studio", "/photo-studio/*", "/api/studio-photos", "/studio-photos/*"],
   },
-  vars: { PHOTO_ENABLED: "true", ACCESS_TEAM_DOMAIN: accessTeam, ACCESS_AUD: accessAud },
+  vars: { PHOTO_ENABLED: "true", ACCESS_TEAM_DOMAIN: accessTeam, ACCESS_AUD: accessAud, ...(preview && { PHOTO_HOSTED_PREVIEW: "true" }) },
   r2_buckets: [{ binding: "PHOTO_BUCKET", bucket_name: resourceName }],
   d1_databases: [{ binding: "PHOTO_DB", database_name: resourceName, database_id: databaseId, migrations_dir: "photo-studio/migrations" }],
 };
