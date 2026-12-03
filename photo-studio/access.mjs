@@ -7,38 +7,66 @@ const json = (s) => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(
 const trustedHost = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.cloudflareaccess\.com$/;
 const localhost = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+const requestKeys = (url, options) => globalThis.fetch(url, options);
+const keyFailure = code => new Error(code);
+
 async function keysFor(team, fetcher, now, kid) {
-  let current = keyCache.get(team);
-  if (current && now < current.expires && (current.kids.has(kid) || now < current.retryAfter)) {
-    return current.keys;
-  }
-  if (current?.loading) return current.loading;
-  current ||= {};
-  const entry = current;
-  entry.loading = (async () => {
+  const current = keyCache.get(team);
+  if (current?.failure && now < current.retryAfter) throw keyFailure(current.failure);
+  if (current?.keys && now < current.expires &&
+      (!kid || current.keys.has(kid) || now < current.retryAfter)) return current.keys;
+
+  // A Worker's fetch and Response belong to one request. Cache imported public
+  // keys, never an in-flight request/promise for another invocation to await.
+  try {
+    const url = 'https://' + team + '/cdn-cgi/access/certs';
+    let response;
     try {
-      const response = await fetcher(`https://${team}/cdn-cgi/access/certs`, {
-        redirect: 'error', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(4000)
+      response = await fetcher(url, {
+        redirect: 'error', headers: { accept: 'application/json' }
       });
-      if (!response.ok) throw new Error('Could not verify sign-in');
-      const data = await response.json();
-      if (!Array.isArray(data.keys) || data.keys.length < 1 || data.keys.length > 32) throw new Error('Invalid keys');
-      const rsa = data.keys.filter(k => k.kty === 'RSA' && (k.alg === undefined || k.alg === 'RS256')
-        && (k.use === undefined || k.use === 'sig') && typeof k.kid === 'string' && k.kid.length <= 256);
-      const pairs = await Promise.all(rsa.map(async k => [k.kid, await crypto.subtle.importKey(
-        'jwk', k, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']
-      )]));
-      entry.keys = new Map(pairs);
-      entry.kids = new Set(entry.keys.keys());
-      entry.expires = now + 3600;
-      entry.retryAfter = now + 60;
-      return entry.keys;
-    } finally {
-      entry.loading = undefined;
+    } catch {
+      throw keyFailure('A8F');
     }
-  })();
-  keyCache.set(team, entry);
-  return entry.loading;
+    if (!response.ok) throw keyFailure('A8H' + response.status);
+    let data;
+    try { data = await response.json(); }
+    catch { throw keyFailure('A8J'); }
+    if (!Array.isArray(data?.keys) || data.keys.length < 1 || data.keys.length > 32) {
+      throw keyFailure('A8J');
+    }
+    const rsa = data.keys.filter(k => k.kty === 'RSA' && (k.alg === undefined || k.alg === 'RS256')
+      && (k.use === undefined || k.use === 'sig') && typeof k.kid === 'string' && k.kid.length <= 256
+      && typeof k.n === 'string' && typeof k.e === 'string');
+    if (!rsa.length) throw keyFailure('A8J');
+    const pairs = await Promise.allSettled(rsa.map(async k => [k.kid, await crypto.subtle.importKey(
+      'jwk', { kty: 'RSA', n: k.n, e: k.e, alg: 'RS256', ext: true },
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']
+    )]));
+    const keys = new Map(pairs.filter(x => x.status === 'fulfilled').map(x => x.value));
+    if (!keys.size || (kid && !keys.has(kid) && rsa.some(k => k.kid === kid))) throw keyFailure('A8I');
+    keyCache.set(team, { keys, expires: now + 3600, retryAfter: now + 60 });
+    return keys;
+  } catch (error) {
+    const raw = error?.message ?? '';
+    const failure = /^A8(?:[FIJ]|H[1-5][0-9]{2})$/.test(raw) ? raw : 'A8';
+    // Avoid repeatedly fetching during a temporary outage. Keep a usable
+    // cached key set in case a lookup for a newly rotated key briefly failed.
+    if (!current?.keys || now >= current.expires) keyCache.set(team, { failure, retryAfter: now + 15 });
+    else keyCache.set(team, { ...current, retryAfter: now + 15 });
+    throw keyFailure(failure);
+  }
+}
+
+export async function previewKeyReadiness(env, { fetcher = requestKeys, now = Math.floor(Date.now() / 1000) } = {}) {
+  const host = env.ACCESS_TEAM_DOMAIN;
+  if (typeof host !== 'string' || !trustedHost.test(host)) return 'A1';
+  try {
+    await keysFor(host, fetcher, now);
+    return 'ready';
+  } catch (error) {
+    return error.message;
+  }
 }
 
 function fromRequest(request) {
@@ -53,7 +81,7 @@ function fromRequest(request) {
 }
 
 export async function verifiedUploader(request, env, {
-  fetcher = fetch, now = Math.floor(Date.now() / 1000), diagnostic = () => {}
+  fetcher = requestKeys, now = Math.floor(Date.now() / 1000), diagnostic = () => {}
 } = {}) {
   const fail = reason => { diagnostic(reason); return null; };
   const url = new URL(request.url);
@@ -89,8 +117,8 @@ export async function verifiedUploader(request, env, {
   let key;
   try {
     key = (await keysFor(host, fetcher, now, header.kid)).get(header.kid);
-  } catch {
-    return fail('A8');
+  } catch (error) {
+    return fail(error.message);
   }
   if (!key) return fail('A9');
   try {

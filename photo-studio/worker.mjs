@@ -1,6 +1,6 @@
 import { portalHtml } from './portal.mjs';
 import { sanitizeJpeg } from './jpeg.mjs';
-import { verifiedUploader } from './access.mjs';
+import { previewKeyReadiness, verifiedUploader } from './access.mjs';
 
 const STUDIO = '/photo-studio';
 const API = STUDIO + '/api/photos';
@@ -283,7 +283,14 @@ export default {
         return finish(await privateRoute(req, url, env, user));
       }
       if (!isRead(req)) return finish(allowed('GET, HEAD'));
-      if (path === FEED) return finish(await feed(env));
+      if (path === FEED) {
+        if (req.method === 'HEAD' && env.PHOTO_HOSTED_PREVIEW === 'true') {
+          return finish(new Response(null, { headers: {
+            'Cache-Control': 'no-store', 'X-Photo-Preview-Key-Check': await previewKeyReadiness(env)
+          } }));
+        }
+        return finish(await feed(env));
+      }
       const match = path.match(mediaId);
       return finish(match ? await image(req, env, match[1], match[2], false) : json({error: 'Not found.'}, 404));
     } catch (error) {
