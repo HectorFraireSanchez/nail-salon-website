@@ -361,7 +361,7 @@ export function homePage() {
           <div><p class="eyebrow">Fresh from the salon</p><h2 id="work-title">Find your next look.</h2></div>
           <div><p>Color, shape, texture, or something completely your own—bring the inspiration and we’ll make it wearable.</p><div class="gallery-actions"><a class="text-link" href="/gallery/">Explore the gallery ${icon("arrow")}</a>${instagramLink("See more on Instagram")}</div></div>
         </div>
-        <div class="home-gallery">${galleryMarkup}</div>
+        <div class="home-gallery" data-studio-home>${galleryMarkup}</div>
       </div>
     </section>
 
@@ -403,6 +403,13 @@ function serviceItem(service, headingTag) {
   </article>`;
 }
 
+const studioPhotoCategories = {
+  pedicures: "pedicure",
+  "manicures-builder-gel": "manicure builder-gel",
+  "dip-acrylic": "dip acrylic",
+  "nail-art-add-ons": "nail-art",
+};
+
 function serviceCategory(category) {
   const groups = category.groups ?? [{ title: null, services: category.services }];
   return `<section class="service-category" id="${category.id}" aria-labelledby="${category.id}-title">
@@ -412,6 +419,7 @@ function serviceCategory(category) {
     <div class="service-groups">
       ${groups.map((group) => `<div class="service-group">${group.title ? `<div class="service-group-heading"><h3>${group.title}</h3>${group.description ? `<p>${group.description}</p>` : ""}</div>` : ""}<div class="service-list">${group.services.map((service) => serviceItem(service, group.title ? "h4" : "h3")).join("")}</div></div>`).join("")}
     </div>
+    ${studioPhotoCategories[category.id] ? `<figure class="studio-service-photo" data-studio-service="${studioPhotoCategories[category.id]}" hidden></figure>` : ""}
   </section>`;
 }
 
@@ -435,7 +443,7 @@ export function galleryPage() {
   </button>`).join("");
   const body = `
     <section class="page-hero gallery-page-hero"><div class="shell gallery-hero-inner"><div><p class="eyebrow">Our work</p><h1>Details worth a <em>closer look.</em></h1></div><div class="gallery-hero-copy"><p>From understated French tips to bright color and dimensional art, browse real sets from the ${business.name} gallery.</p>${instagramLink("See more of our work on Instagram", { light: true })}</div></div></section>
-    <section class="gallery-section section" aria-label="Nail art gallery"><div class="shell gallery-grid">${gallery}</div></section>
+    <section class="gallery-section section" aria-label="Nail art gallery"><div class="shell gallery-grid" data-studio-gallery>${gallery}</div></section>
     <dialog class="lightbox" data-lightbox aria-label="Enlarged gallery image"><button type="button" class="lightbox-close" data-lightbox-close aria-label="Close enlarged image">${icon("close")}</button><button type="button" class="lightbox-nav lightbox-prev" data-lightbox-prev aria-label="Previous image">‹</button><figure><img src="" alt="" data-lightbox-image /><figcaption data-lightbox-caption></figcaption></figure><button type="button" class="lightbox-nav lightbox-next" data-lightbox-next aria-label="Next image">›</button></dialog>
     ${ctaBanner({ eyebrow: "Have a reference photo?", title: "Bring the idea. We’ll talk through the details.", text: "Book online, then text the salon if you’d like to share a look or discuss the details." })}`;
   return layout("gallery", body, { bodyClass: "gallery-page" });

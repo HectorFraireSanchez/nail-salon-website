@@ -1,5 +1,6 @@
 import { isConfirmedEnrollment, normalizeUsMobile, sanitizeSource } from "./sms-utils.js";
 import { getBusinessStatus, getZonedDateTime } from "./business-hours.js";
+import { hydrateStudioPhotos } from "./studio-photos.js";
 
 const menuButton = document.querySelector("[data-menu-toggle]");
 const navigation = document.querySelector("[data-nav]");
@@ -151,7 +152,7 @@ if (hoursWidgets.length) window.setInterval(updateBusinessHours, 30_000);
 
 const lightbox = document.querySelector("[data-lightbox]");
 if (lightbox instanceof HTMLDialogElement) {
-  const triggers = [...document.querySelectorAll("[data-lightbox-trigger]")];
+  let triggers = [];
   const image = lightbox.querySelector("[data-lightbox-image]");
   const caption = lightbox.querySelector("[data-lightbox-caption]");
   let activeIndex = 0;
@@ -164,11 +165,12 @@ if (lightbox instanceof HTMLDialogElement) {
     caption.textContent = trigger.dataset.alt;
   }
 
-  triggers.forEach((trigger, index) => {
-    trigger.addEventListener("click", () => {
-      showImage(index);
-      lightbox.showModal();
-    });
+  document.querySelector("[data-studio-gallery]")?.addEventListener("click", (event) => {
+    const trigger = event.target.closest("[data-lightbox-trigger]");
+    if (!trigger) return;
+    triggers = [...event.currentTarget.querySelectorAll("[data-lightbox-trigger]")];
+    showImage(triggers.indexOf(trigger));
+    lightbox.showModal();
   });
 
   lightbox.querySelector("[data-lightbox-close]")?.addEventListener("click", () => lightbox.close());
@@ -182,6 +184,8 @@ if (lightbox instanceof HTMLDialogElement) {
     if (event.key === "ArrowRight") showImage(activeIndex + 1);
   });
 }
+
+void hydrateStudioPhotos();
 
 const smsForm = document.querySelector("[data-sms-form]");
 const smsConfigElement = document.querySelector("#sms-config");

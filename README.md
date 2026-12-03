@@ -43,6 +43,10 @@ Twilio A2P enrollment evidence is published as unlinked static PNG files under `
 
 Browser interactions and live HTTP responses were checked separately during development. The static checks do not exercise Square booking or guarantee correct service-to-price associations and complete upgrade notes; those require content review.
 
+## Photo Studio
+
+The private iPhone upload portal and same-origin public gallery feed use a Worker, private R2 and D1. **npm run photos:preview** runs an isolated local preview, and the ordinary static build continues to work without photo infrastructure. See the [setup, rollout and operator guide](docs/PHOTO-STUDIO.md). Do not deploy the standalone static config over a live photo-enabled Worker.
+
 ## Managing business hours
 
 [`src/data/business-hours.json`](src/data/business-hours.json) is the authoritative hours configuration. Do not copy hours into templates, CSS, or another data file. All dates are interpreted in `America/Chicago`; use 24-hour `HH:MM` times and `YYYY-MM-DD` dates.

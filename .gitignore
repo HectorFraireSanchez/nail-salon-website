@@ -3,3 +3,7 @@ node_modules/
 .DS_Store
 gallery-contact-sheet.jpg
 npm-debug.log*
+
+.wrangler/
+.dev.vars*
+wrangler.photos.generated.json
