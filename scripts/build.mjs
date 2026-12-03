@@ -4,13 +4,18 @@ import { fileURLToPath } from "node:url";
 import { galleryPage, homePage, privacyPage, servicesPage, smsOptInPage, smsTermsPage, visitPage } from "../src/site.mjs";
 import { business } from "../src/data/business.mjs";
 import { galleryImages } from "../src/data/gallery.mjs";
+import { legacyImport, legacyCutover } from "../src/data/photo-rollout.mjs";
 import { stripWebpMetadata } from "./strip-webp-metadata.mjs";
 import { buildPhotoStudio } from "./build-photo-studio.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 
-await mkdir(path.join(dist, "assets", "gallery"), { recursive: true });
+const staticGallery = path.join(dist, "assets", "gallery");
+if (legacyCutover) await rm(staticGallery, { recursive: true, force: true });
+else await mkdir(staticGallery, { recursive: true });
+// The site renderers also support explicit test overrides without a build.
+process.env.PHOTO_LEGACY_CUTOVER = String(legacyCutover);
 await mkdir(path.join(dist, "sms-enrollment-proof"), { recursive: true });
 await rm(path.join(dist, "favicon.svg"), { force: true });
 
@@ -31,7 +36,7 @@ async function copyIfChanged(source, destination, transform) {
 }
 
 const gallerySource = path.join(root, "gallery");
-const galleryFiles = galleryImages.map((image) => image.file);
+const galleryFiles = legacyCutover ? [] : galleryImages.map((image) => image.file);
 const evidenceFiles = ["qr-sign.png", "opt-in-form.png", "successful-enrollment.png"];
 
 await Promise.all([
@@ -52,8 +57,16 @@ await Promise.all([
 
 if (process.env.PHOTO_STUDIO_BUILD === "true" || process.argv.includes("--photos")) {
   await buildPhotoStudio(root, dist, copyIfChanged);
+  if (legacyImport) {
+    const { buildLegacyPhotoImport } = await import("./build-legacy-photo-import.mjs");
+    await buildLegacyPhotoImport(root, dist);
+  }
 } else {
   await rm(path.join(dist, "photo-studio"), { recursive: true, force: true });
+}
+
+if (!(legacyImport && (process.env.PHOTO_STUDIO_BUILD === "true" || process.argv.includes("--photos")))) {
+  await rm(path.join(dist, "_photo-import"), { recursive: true, force: true });
 }
 
 const pages = [

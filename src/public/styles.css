@@ -550,3 +550,20 @@ em { color: var(--rose); font-weight: 400; }
   color: var(--ink-soft);
   font-size: .77rem;
 }
+
+/* A managed gallery never falls back to legacy photo bytes after cutover. */
+.home-gallery[hidden], .gallery-grid[hidden], .studio-photo-empty[hidden] { display: none; }
+.studio-photo-empty {
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid var(--line, #e7d9d0);
+  background: var(--blush);
+}
+.studio-photo-empty p { margin-bottom: 12px; }
+.studio-photo-empty .gallery-actions { margin-top: 0; }
+.home-gallery.studio-photo-sparse, .gallery-grid.studio-photo-sparse {
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: clamp(140px, 24vw, 260px);
+}
+.studio-photo-sparse > :is(.home-gallery-item, .gallery-tile) { grid-column: auto; grid-row: auto; }
+.lightbox img[hidden] { display: none; }

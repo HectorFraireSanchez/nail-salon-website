@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+import { legacyImport, legacyCutover } from "../src/data/photo-rollout.mjs";
 
 const cfg = process.env;
 const mode = process.argv[2];
@@ -45,10 +46,15 @@ const config = {
   assets: {
     directory: "./dist",
     binding: "ASSETS",
-    run_worker_first: preview ? true : ["/photo-studio", "/photo-studio/*", "/api/studio-photos", "/studio-photos/*"],
+    run_worker_first: preview ? true : [
+      "/photo-studio", "/photo-studio/*", "/api/studio-photos", "/studio-photos/*",
+      "/_photo-import", "/_photo-import/*", ...(legacyCutover ? ["/assets/gallery/*"] : [])
+    ],
   },
   vars: { PHOTO_ENABLED: "true", ACCESS_TEAM_DOMAIN: accessTeam, ACCESS_AUD: accessAud,
-    ACCESS_CERT_FALLBACK_HOST: "utopiannailsstudio.com", ...(preview && { PHOTO_HOSTED_PREVIEW: "true" }) },
+    ACCESS_CERT_FALLBACK_HOST: "utopiannailsstudio.com", ...(preview && { PHOTO_HOSTED_PREVIEW: "true" }),
+    PHOTO_LEGACY_IMPORT: String(legacyImport), PHOTO_LEGACY_CUTOVER: String(legacyCutover) },
+  triggers: { crons: legacyImport ? ["* * * * *"] : [] },
   r2_buckets: [{ binding: "PHOTO_BUCKET", bucket_name: resourceName }],
   d1_databases: [{ binding: "PHOTO_DB", database_name: resourceName, database_id: databaseId, migrations_dir: "photo-studio/migrations" }],
 };

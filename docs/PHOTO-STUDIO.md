@@ -1,6 +1,6 @@
 # Photo Studio
 
-The private iPhone publishing page at /photo-studio/ feeds the home mosaic, gallery and relevant service sections. The hero stays unchanged. The existing static studio images remain available when the feed is empty or unavailable. No photos are imported from Google, Instagram or the old salon. If someone identifies a legacy fallback image, remove it from the source gallery separately; hiding an uploaded photo does not change repository assets.
+The private iPhone publishing page at /photo-studio/ feeds the home mosaic, gallery and relevant service sections. The hero stays unchanged. The managed portfolio keeps booking information available when the photo feed is empty or unavailable. No photos are imported from Google, Instagram or the old salon. After the gallery cutover, all website portfolio photos can be managed in Photo Studio.
 
 ## Use it on an iPhone
 
@@ -11,13 +11,21 @@ The private iPhone publishing page at /photo-studio/ feeds the home mosaic, gall
 
 ## Design and privacy
 
-- The current site Worker serves the static site, photo feed and portal. One private Standard R2 bucket stores only JPEG web copies; one D1 database holds status, captions, service tags, fingerprints and the uploader audit identity. No original file, filename or GPS metadata is kept. No hosting migration, CMS, direct public R2 access or scheduled sync.
+- The current site Worker serves the static site, photo feed and portal. One private Standard R2 bucket stores only JPEG web copies; one D1 database holds status, captions, service tags, fingerprints and the uploader audit identity. No original file, filename or GPS metadata is kept. No hosting migration, CMS, direct public R2 access or ongoing scheduled sync.
 - The phone makes up to 480px and 1440px copies. If it cannot decode a HEIC natively, it lazily loads a self-hosted fallback. The server verifies JPEG structure and dimensions and strips metadata again. Automatic stripping is not facial or personal-detail redaction.
 - Exact duplicate detection uses original-file and sanitized-photo hashes. Different crops or shots can still be published; remove them from the Library if they are redundant.
 - Website curation favors recent uploads and mixes service labels rather than shuffling continually. Uncategorized photos can appear on Home and Gallery but aren't guessed onto service sections. The public feed is bounded. Good descriptions help screen-reader users; the portal supplies a generic fallback if omitted.
 - Cloudflare Access allow-lists exact staff email addresses. The Worker independently validates the signed application JWT from the Access header (or the same signed token in the browser cookie), including expiry, issuer, audience and identity and requires the same origin for changes. Private pages and assets are marked no-store and no-index. Never add an unauthenticated bypass policy to a remote environment.
 - A 2,500-photo limit and bounded copies keep worst-case R2 payload storage below about 3.1 GiB per environment. One uploader can retain at most 60 new photos per hour. Expect no recurring infrastructure cost at normal studio use, subject to account-wide usage; this is not a bill cap. [R2 pricing](https://developers.cloudflare.com/r2/pricing/) · [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/).
 - The separate HEIC fallback is pinned in the lockfile, with its license copied into the portal. [heic-to source and build instructions](https://github.com/hoppergee/heic-to) · [libheif source](https://github.com/strukturag/libheif). The public website never loads the decoder.
+
+## Existing gallery migration
+
+The owner confirmed authorship and authorized migration of the 16 existing public portfolio images. The source files must match the reviewed manifest. No unlisted source or external/customer photo is included. Managed copies are built without hidden metadata and ranked behind recent uploads.
+
+Stage 1 keeps the public portfolio intact while a temporary scheduled import seeds the normal private photo bucket and records each completed source in a durable D1 ledger. Apply migration 0002 before deploying with the importer enabled. Verify job **legacy-gallery-v1** is complete and its 16 source records are complete before cutover. The ledger is retained even when a photo is deleted.
+
+Stage 2 stops the import and removes the old static copies. Old gallery URLs redirect only while the corresponding managed photo is published. Hiding or deleting it takes both links off the site. If the feed is empty, visitors still see the booking link. Avoid rolling back to a pre-cutover release that could make removed static photos public again.
 
 ## Preview, then production
 

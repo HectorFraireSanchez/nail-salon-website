@@ -29,7 +29,7 @@ export function readStudioPhotos(payload, now = Date.now()) {
   return photos.sort((a, b) => b.timestamp - a.timestamp || a.id.localeCompare(b.id)).slice(0, MAX_GALLERY_PHOTOS);
 }
 
-export function chooseHomePhotos(photos, now = Date.now()) {
+export function chooseHomePhotos(photos, now = Date.now(), { includeOlder = false } = {}) {
   const fresh = photos.filter(({ timestamp }) => now - timestamp <= 90 * DAY);
   const ranked = [...fresh].sort((a, b) => Number(b.featured) - Number(a.featured) || b.timestamp - a.timestamp);
   const seen = new Set();
@@ -42,11 +42,13 @@ export function chooseHomePhotos(photos, now = Date.now()) {
       seen.add(photo.category);
     }
   }
-  const selected = [...first, ...rest].slice(0, 6);
+  const older = includeOlder ? photos.filter(({ timestamp }) => now - timestamp > 90 * DAY) : [];
+  const selected = [...first, ...rest, ...older].slice(0, 6);
   // The first mosaic slot is twice as tall as its neighbors. Prefer a portrait
   // there if the newest choice is landscape, without losing that newer photo.
   if (selected[0]?.width > selected[0]?.height) {
-    const portrait = selected.findIndex((photo) => photo.height >= photo.width);
+    const portrait = selected.findIndex((photo) => photo.height >= photo.width
+      && (now - selected[0].timestamp > 90 * DAY || now - photo.timestamp <= 90 * DAY));
     if (portrait > 0) selected.unshift(...selected.splice(portrait, 1));
   }
   return selected;
@@ -81,7 +83,36 @@ function setImage(image, photo, { sizes } = {}) {
   }
 }
 
+function syncManagedState(container) {
+  if (!container.hasAttribute("data-managed-photos")) return;
+  const count = container.children.length;
+  const fallback = container.parentElement.querySelector("[data-studio-empty]");
+  container.hidden = count === 0;
+  if (fallback) fallback.hidden = count !== 0;
+  container.classList.toggle("studio-photo-sparse", count > 0 && count < 6);
+}
+
+function updateManagedHome(home, photos) {
+  const links = photos.map((photo, index) => {
+    const link = document.createElement("a");
+    link.className = `home-gallery-item home-gallery-item-${index + 1}`;
+    link.href = "/gallery/";
+    link.setAttribute("aria-label", `View the gallery: ${photo.alt}`);
+    const image = document.createElement("img");
+    image.addEventListener("error", () => deferWhileInteracting(home, null, () => {
+      link.remove();
+      syncManagedState(home);
+    }), { once: true });
+    setImage(image, photo, index === 0 ? { sizes: "(max-width: 760px) 50vw, 36vw" } : {});
+    link.append(image);
+    return link;
+  });
+  home.replaceChildren(...links);
+  syncManagedState(home);
+}
+
 function replaceHome(home, photos) {
+  if (home.hasAttribute("data-managed-photos")) return updateManagedHome(home, photos);
   const images = [...home.querySelectorAll("img")];
   photos.forEach((photo, index) => {
     const fallback = images[index];
@@ -100,6 +131,7 @@ function makeTile(photo, index) {
   tile.className = `gallery-tile gallery-tile-${(index % 7) + 1}`;
   tile.dataset.lightboxTrigger = "";
   tile.dataset.src = photo.large;
+  tile.dataset.small = photo.small;
   tile.dataset.alt = photo.alt;
   tile.setAttribute("aria-label", `Enlarge: ${photo.alt}`);
   const image = document.createElement("img");
@@ -121,10 +153,12 @@ function updateGallery(gallery, photos) {
     function restore() {
       if (originals[index]) tile.replaceWith(originals[index]);
       else tile.remove();
+      syncManagedState(gallery);
     }
     return tile;
   });
   gallery.replaceChildren(...tiles, ...originals.slice(tiles.length));
+  syncManagedState(gallery);
 }
 
 function putServicePhoto(figure, photos) {
@@ -160,8 +194,10 @@ export async function hydrateStudioPhotos() {
     if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
     const photos = readStudioPhotos(await response.json());
     if (!photos.length) return;
-    if (home) deferWhileInteracting(home, null, () => replaceHome(home, chooseHomePhotos(photos)));
-    if (gallery) deferWhileInteracting(gallery, document.querySelector("[data-lightbox]"), () => updateGallery(gallery, photos));
+    if (home) deferWhileInteracting(home.closest("[data-studio-portfolio]") ?? home, null, () => replaceHome(home,
+      chooseHomePhotos(photos, Date.now(), { includeOlder: home.hasAttribute("data-managed-photos") })));
+    if (gallery) deferWhileInteracting(gallery.closest("[data-studio-portfolio]") ?? gallery,
+      document.querySelector("[data-lightbox]"), () => updateGallery(gallery, photos));
     services.forEach((figure) => putServicePhoto(figure, photos));
   } catch {
     // The build's curated photos and service information remain fully usable.
