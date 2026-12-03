@@ -29,14 +29,17 @@ if (preview) {
     fail("Use the verified existing production route/custom-domain list, including the apex; no unrelated hostnames.");
   }
 }
+// Ensure a production deployment preserves the current dashboard values.
+const workersDev = preview ? false : required("PHOTO_EXISTING_WORKERS_DEV", /^(true|false)$/) === "true";
+const previewUrls = preview ? false : required("PHOTO_EXISTING_VERSION_URLS", /^(true|false)$/) === "true";
 const config = {
   "$schema": "node_modules/wrangler/config-schema.json",
   name,
   account_id: accountId,
   main: "photo-studio/worker.mjs",
   compatibility_date: "2026-09-02",
-  workers_dev: false,
-  preview_urls: false,
+  workers_dev: workersDev,
+  preview_urls: previewUrls,
   routes,
   assets: {
     directory: "./dist",
