@@ -2,6 +2,6 @@
 // Stage 1: seed and verify managed copies without removing static coverage.
 // Stage 2: turn import off permanently and route old URLs to managed copies.
 export const legacyImport = process.env.PHOTO_LEGACY_IMPORT !== undefined
-  ? process.env.PHOTO_LEGACY_IMPORT === "true" : true;
+  ? process.env.PHOTO_LEGACY_IMPORT === "true" : false;
 export const legacyCutover = process.env.PHOTO_LEGACY_CUTOVER !== undefined
-  ? process.env.PHOTO_LEGACY_CUTOVER === "true" : false;
+  ? process.env.PHOTO_LEGACY_CUTOVER === "true" : true;

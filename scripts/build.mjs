@@ -11,7 +11,9 @@ import { buildPhotoStudio } from "./build-photo-studio.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 
-const staticGallery = path.join(dist, "assets", "gallery");
+const assets = path.join(dist, "assets");
+await mkdir(assets, { recursive: true });
+const staticGallery = path.join(assets, "gallery");
 if (legacyCutover) await rm(staticGallery, { recursive: true, force: true });
 else await mkdir(staticGallery, { recursive: true });
 // The site renderers also support explicit test overrides without a build.
