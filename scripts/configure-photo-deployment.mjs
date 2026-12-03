@@ -38,6 +38,7 @@ const config = {
   account_id: accountId,
   main: "photo-studio/worker.mjs",
   compatibility_date: "2026-09-02",
+  compatibility_flags: ["global_fetch_strictly_public"],
   workers_dev: workersDev,
   preview_urls: previewUrls,
   routes,
@@ -46,7 +47,8 @@ const config = {
     binding: "ASSETS",
     run_worker_first: preview ? true : ["/photo-studio", "/photo-studio/*", "/api/studio-photos", "/studio-photos/*"],
   },
-  vars: { PHOTO_ENABLED: "true", ACCESS_TEAM_DOMAIN: accessTeam, ACCESS_AUD: accessAud, ...(preview && { PHOTO_HOSTED_PREVIEW: "true" }) },
+  vars: { PHOTO_ENABLED: "true", ACCESS_TEAM_DOMAIN: accessTeam, ACCESS_AUD: accessAud,
+    ACCESS_CERT_FALLBACK_HOST: "utopiannailsstudio.com", ...(preview && { PHOTO_HOSTED_PREVIEW: "true" }) },
   r2_buckets: [{ binding: "PHOTO_BUCKET", bucket_name: resourceName }],
   d1_databases: [{ binding: "PHOTO_DB", database_name: resourceName, database_id: databaseId, migrations_dir: "photo-studio/migrations" }],
 };

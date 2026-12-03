@@ -10,7 +10,7 @@ const localhost = new Set(['localhost', '127.0.0.1', '[::1]']);
 const requestKeys = (url, options) => globalThis.fetch(url, options);
 const keyFailure = code => new Error(code);
 
-async function keysFor(team, fetcher, now, kid) {
+async function keysFor(team, fetcher, now, kid, alternate) {
   const current = keyCache.get(team);
   if (current?.failure && now < current.retryAfter) throw keyFailure(current.failure);
   if (current?.keys && now < current.expires &&
@@ -19,22 +19,30 @@ async function keysFor(team, fetcher, now, kid) {
   // A Worker's fetch and Response belong to one request. Cache imported public
   // keys, never an in-flight request/promise for another invocation to await.
   try {
-    const url = 'https://' + team + '/cdn-cgi/access/certs';
-    let response;
-    try {
-      response = await fetcher(url, {
-        redirect: 'error', headers: { accept: 'application/json' }
-      });
-    } catch {
-      throw keyFailure('A8F');
+    // Cloudflare exposes the same reserved endpoint on the verified,
+    // first-party website domain. Never derive this from request headers.
+    const hosts = [team];
+    if (alternate === 'utopiannailsstudio.com') hosts.push(alternate);
+    let failure = 'A8F', data;
+    for (const host of hosts) {
+      try {
+        const response = await fetcher('https://' + host + '/cdn-cgi/access/certs', {
+          redirect: 'manual', headers: { accept: 'application/json' }
+        });
+        if (!response.ok) {
+          failure = 'A8H' + response.status;
+          continue;
+        }
+        try { data = await response.json(); }
+        catch { failure = 'A8J'; continue; }
+        if (Array.isArray(data?.keys) && data.keys.length >= 1 && data.keys.length <= 32) break;
+        data = undefined;
+        failure = 'A8J';
+      } catch {
+        failure = 'A8F';
+      }
     }
-    if (!response.ok) throw keyFailure('A8H' + response.status);
-    let data;
-    try { data = await response.json(); }
-    catch { throw keyFailure('A8J'); }
-    if (!Array.isArray(data?.keys) || data.keys.length < 1 || data.keys.length > 32) {
-      throw keyFailure('A8J');
-    }
+    if (!Array.isArray(data?.keys)) throw keyFailure(failure);
     const rsa = data.keys.filter(k => k.kty === 'RSA' && (k.alg === undefined || k.alg === 'RS256')
       && (k.use === undefined || k.use === 'sig') && typeof k.kid === 'string' && k.kid.length <= 256
       && typeof k.n === 'string' && typeof k.e === 'string');
@@ -62,7 +70,7 @@ export async function previewKeyReadiness(env, { fetcher = requestKeys, now = Ma
   const host = env.ACCESS_TEAM_DOMAIN;
   if (typeof host !== 'string' || !trustedHost.test(host)) return 'A1';
   try {
-    await keysFor(host, fetcher, now);
+    await keysFor(host, fetcher, now, undefined, env.ACCESS_CERT_FALLBACK_HOST);
     return 'ready';
   } catch (error) {
     return error.message;
@@ -116,7 +124,7 @@ export async function verifiedUploader(request, env, {
 
   let key;
   try {
-    key = (await keysFor(host, fetcher, now, header.kid)).get(header.kid);
+    key = (await keysFor(host, fetcher, now, header.kid, env.ACCESS_CERT_FALLBACK_HOST)).get(header.kid);
   } catch (error) {
     return fail(error.message);
   }

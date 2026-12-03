@@ -109,6 +109,23 @@ test('Access validates the real RSA signature, audience, issuer, expiry and emai
   assert.equal(await identity('', { PHOTO_LOCAL_PREVIEW: 'true' }), null);
   assert.equal(await identity('', { PHOTO_LOCAL_PREVIEW: 'true' }, 'http://127.0.0.1/photo-studio/'), 'local-preview');
   assert.equal(reads, 1);
+
+  const fallbackTeam = 'photo-fallback-team.cloudflareaccess.com';
+  const fallbackToken = await signer({ ...claims, iss: 'https://' + fallbackTeam });
+  const fallbackFetches = [];
+  const fallbackFetcher = async url => {
+    fallbackFetches.push(url);
+    if (new URL(url).hostname === fallbackTeam) throw new Error('Public team host unavailable during test');
+    return Response.json({ keys: [jwk] });
+  };
+  assert.equal(await verifiedUploader(new Request('https://photos.example.test/photo-studio/', {
+    headers: { 'Cf-Access-Jwt-Assertion': fallbackToken }
+  }), { ACCESS_TEAM_DOMAIN: fallbackTeam, ACCESS_AUD: '123', ACCESS_CERT_FALLBACK_HOST: 'utopiannailsstudio.com' },
+    { now, fetcher: fallbackFetcher }), 'tech@example.test');
+  assert.deepEqual(fallbackFetches, [
+    'https://' + fallbackTeam + '/cdn-cgi/access/certs',
+    'https://utopiannailsstudio.com/cdn-cgi/access/certs'
+  ]);
 });
 
 test('Upload lifecycle: auth, consent, upload, dedupe, feed, alt edits, hide, unhide, and permanent deletion', async () => {
