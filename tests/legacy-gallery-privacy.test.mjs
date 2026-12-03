@@ -1,3 +1,4 @@
+import { legacyCutover } from "../src/data/photo-rollout.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
@@ -67,6 +68,10 @@ test("WebP sanitizer refuses damaged RIFF input", () => {
 
 test("all generated gallery WebPs contain only non-EXIF/XMP source chunks; URLs are unchanged", async () => {
   const folder = new URL("../dist/assets/gallery/", import.meta.url);
+  if (legacyCutover) {
+    await assert.rejects(readdir(folder), { code: 'ENOENT' });
+    return;
+  }
   const expected = galleryImages.map(({ file }) => file).sort();
   const produced = (await readdir(folder)).filter((name) => name.endsWith(".webp")).sort();
   assert.deepEqual(produced, expected);

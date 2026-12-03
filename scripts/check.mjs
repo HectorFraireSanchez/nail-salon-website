@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { business, businessHours, links, smsMessages } from "../src/data/business.mjs";
 import { serviceCategories } from "../src/data/services.mjs";
 import { homeGalleryFiles } from "../src/data/gallery.mjs";
+import { legacyCutover } from "../src/data/photo-rollout.mjs";
 import { smsConsent } from "../src/data/sms.mjs";
 import { dayLabel, getRegularHoursRows, validateBusinessHoursConfig } from "../src/public/business-hours.js";
 
@@ -158,7 +159,11 @@ const homePhotoReferences = homeHtml.match(/\/assets\/gallery\//g) ?? [];
 const heroDescription = homeHtml.match(/<p class="hero-lede">([^<]+)<\/p>/)?.[1] ?? "";
 assert(!/The Utopian feeling|Care in every detail|experience-section/.test(homeHtml), "Homepage still contains the removed experience section");
 assert(heroDescription && !heroDescription.includes(business.locationName) && !/Studio 104|6201 Sunset/i.test(heroDescription), "Homepage hero description contains location details");
-assert(homePhotoReferences.length === homeGalleryFiles.length, "Homepage contains photography outside its gallery showcase");
+assert(homePhotoReferences.length === (legacyCutover ? 0 : homeGalleryFiles.length), "Homepage static photography does not match its rollout phase");
+if (legacyCutover) {
+  assert(homeHtml.includes("data-studio-managed-only") || !homePhotoReferences.length, "Homepage must not fall back to old static assets");
+  assert(!galleryHtml.includes("/assets/gallery/"), "Managed Gallery still exposes a static legacy copy");
+}
 for (const file of ["services/index.html", "visit/index.html"]) {
   const html = pages.find((page) => page.file === file).html;
   assert(!html.includes("/assets/gallery/"), `${file}: contains photography outside an approved gallery area`);

@@ -329,8 +329,18 @@ function reviewCards() {
   return reviews.map((review) => `<figure class="review-card"><blockquote>“${review.quote}”</blockquote><figcaption>${review.author}</figcaption></figure>`).join("");
 }
 
-export function homePage() {
-  const galleryMarkup = homeGallery.map((image, index) => `<a class="home-gallery-item home-gallery-item-${index + 1}" href="/gallery/" aria-label="View the full nail gallery">
+const managedPortfolio = () => process.env.PHOTO_LEGACY_CUTOVER === "true";
+
+function photoFallback({ onHome = false } = {}) {
+  return `<div class="studio-photo-empty" data-studio-empty>
+    <p>Bring a look you love, or let us help you choose a style.</p>
+    <div class="gallery-actions">${onHome ? "" : instagramLink("See more of our work on Instagram")}
+      <a class="text-link" href="${links.booking}">Book an appointment ${icon("arrow")}</a></div>
+  </div>`;
+}
+
+export function homePage({ managed = managedPortfolio() } = {}) {
+  const galleryMarkup = managed ? "" : homeGallery.map((image, index) => `<a class="home-gallery-item home-gallery-item-${index + 1}" href="/gallery/" aria-label="View the full nail gallery">
     <img src="/assets/gallery/${image.file}" width="${image.width}" height="${image.height}" alt="${image.alt}" loading="lazy" decoding="async" />
   </a>`).join("");
 
@@ -361,7 +371,10 @@ export function homePage() {
           <div><p class="eyebrow">Fresh from the salon</p><h2 id="work-title">Find your next look.</h2></div>
           <div><p>Color, shape, texture, or something completely your own—bring the inspiration and we’ll make it wearable.</p><div class="gallery-actions"><a class="text-link" href="/gallery/">Explore the gallery ${icon("arrow")}</a>${instagramLink("See more on Instagram")}</div></div>
         </div>
-        <div class="home-gallery" data-studio-home>${galleryMarkup}</div>
+        <div data-studio-portfolio>
+          <div class="home-gallery" data-studio-home${managed ? ' data-managed-photos hidden' : ""}>${galleryMarkup}</div>
+          ${managed ? photoFallback({ onHome: true }) : ""}
+        </div>
       </div>
     </section>
 
@@ -437,13 +450,16 @@ export function servicesPage() {
   return layout("services", body, { bodyClass: "services-page" });
 }
 
-export function galleryPage() {
-  const gallery = galleryImages.map((image, index) => `<button class="gallery-tile gallery-tile-${(index % 7) + 1}" type="button" data-lightbox-trigger data-src="/assets/gallery/${image.file}" data-alt="${image.alt}" aria-label="Enlarge: ${image.alt}">
+export function galleryPage({ managed = managedPortfolio() } = {}) {
+  const gallery = managed ? "" : galleryImages.map((image, index) => `<button class="gallery-tile gallery-tile-${(index % 7) + 1}" type="button" data-lightbox-trigger data-src="/assets/gallery/${image.file}" data-alt="${image.alt}" aria-label="Enlarge: ${image.alt}">
     <img src="/assets/gallery/${image.file}" width="${image.width}" height="${image.height}" alt="${image.alt}" loading="${index < 4 ? "eager" : "lazy"}" ${index < 2 ? 'fetchpriority="high"' : ""} />
   </button>`).join("");
   const body = `
     <section class="page-hero gallery-page-hero"><div class="shell gallery-hero-inner"><div><p class="eyebrow">Our work</p><h1>Details worth a <em>closer look.</em></h1></div><div class="gallery-hero-copy"><p>From understated French tips to bright color and dimensional art, browse real sets from the ${business.name} gallery.</p>${instagramLink("See more of our work on Instagram", { light: true })}</div></div></section>
-    <section class="gallery-section section" aria-label="Nail art gallery"><div class="shell gallery-grid" data-studio-gallery>${gallery}</div></section>
+    <section class="gallery-section section" aria-label="Nail art gallery"><div class="shell" data-studio-portfolio>
+      <div class="gallery-grid" data-studio-gallery${managed ? ' data-managed-photos hidden' : ""}>${gallery}</div>
+      ${managed ? photoFallback() : ""}
+    </div></section>
     <dialog class="lightbox" data-lightbox aria-label="Enlarged gallery image"><button type="button" class="lightbox-close" data-lightbox-close aria-label="Close enlarged image">${icon("close")}</button><button type="button" class="lightbox-nav lightbox-prev" data-lightbox-prev aria-label="Previous image">‹</button><figure><img src="" alt="" data-lightbox-image /><figcaption data-lightbox-caption></figcaption></figure><button type="button" class="lightbox-nav lightbox-next" data-lightbox-next aria-label="Next image">›</button></dialog>
     ${ctaBanner({ eyebrow: "Have a reference photo?", title: "Bring the idea. We’ll talk through the details.", text: "Book online, then text the salon if you’d like to share a look or discuss the details." })}`;
   return layout("gallery", body, { bodyClass: "gallery-page" });

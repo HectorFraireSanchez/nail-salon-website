@@ -1,6 +1,7 @@
 import { portalHtml } from './portal.mjs';
 import { sanitizeJpeg } from './jpeg.mjs';
 import { previewKeyReadiness, verifiedUploader } from './access.mjs';
+import { LEGACY_FILES, LEGACY_JOB, LEGACY_PREFIX, runLegacyImport } from './legacy-import.mjs';
 
 const STUDIO = '/photo-studio';
 const API = STUDIO + '/api/photos';
@@ -251,9 +252,34 @@ async function privateRoute(req, url, env, user) {
 }
 
 export default {
+  async scheduled(_controller, env, context) {
+    context.waitUntil(runLegacyImport(env));
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
+    // Nothing in the approved import package is an HTTP route, regardless of feature flags.
+    let decoded = path;
+    try { decoded = decodeURIComponent(path); } catch { /* malformed escapes cannot match assets */ }
+    if (decoded === LEGACY_PREFIX || decoded.startsWith(LEGACY_PREFIX + '/')) {
+      return forHead(req, new Response(null, {status: 404, headers: {'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}}));
+    }
+    if (env.PHOTO_LEGACY_CUTOVER === 'true' && decoded.startsWith('/assets/gallery/')) {
+      if (!isRead(req)) return allowed('GET, HEAD');
+      const file = decoded.slice('/assets/gallery/'.length);
+      const headers = { 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow' };
+      if (!Object.hasOwn(LEGACY_FILES, file) || !env.PHOTO_DB) return new Response(null, {status: 410, headers});
+      // Legacy public links only resolve while their managed setting permits publication.
+      try {
+        const current = await env.PHOTO_DB.prepare(`SELECT p.id FROM studio_photo_import_ledger a
+          JOIN studio_photos p ON p.id=a.photo_id AND p.state='published'
+          WHERE a.source_key=? AND a.state='complete'`).bind(LEGACY_JOB + '/' + file).first();
+        if (!current) return new Response(null, {status: 410, headers});
+        return new Response(null, {status:302, headers:{...headers, Location:`${PUBLIC}/${current.id}/large.jpg`}});
+      } catch {
+        return new Response(null, {status:503, headers});
+      }
+    }
     const priv = path === STUDIO || path.startsWith(STUDIO + '/');
     const publicApi = path === FEED || path === PUBLIC || path.startsWith(PUBLIC + '/');
     const finish = res => {
