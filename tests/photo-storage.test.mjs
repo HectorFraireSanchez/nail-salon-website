@@ -92,10 +92,17 @@ test('Access validates the real RSA signature, audience, issuer, expiry and emai
   assert.equal(await identity(await signer({ ...claims, iss: 'https://wrong.example' })), null);
   assert.equal(await identity(await signer({ ...claims, aud: ['456'] })), null);
   assert.equal(await identity(await signer({ ...claims, exp: now })), null);
-  assert.equal(await identity(await signer({ ...claims, nbf: now + 5 })), null);
+  assert.equal(await identity(await signer({ ...claims, nbf: now + 30 })), null);
   assert.equal(await identity(await signer({ ...claims, email: undefined })), null);
   assert.equal(await identity(await signer(claims, 'none')), null);
   const token = await signer(claims);
+  const cookieIdentity = (value, extra = {}) => verifiedUploader(new Request('https://photos.example.test/photo-studio/', {
+    headers: { Cookie: value, ...extra }
+  }), env, { fetcher, now });
+  assert.equal(await cookieIdentity('other=value; CF_Authorization=' + token), 'tech@example.test');
+  assert.equal(await cookieIdentity('CF_Authorization=' + token + '; CF_Authorization=' + token), null);
+  assert.equal(await cookieIdentity('CF_Authorization=' + token, { 'Cf-Access-Jwt-Assertion': 'invalid' }), null);
+  assert.equal(await identity(await signer({ ...claims, aud: '123', iss: claims.iss + '/' })), 'tech@example.test');
   const pieces = token.split('.');
   assert.equal(await identity(pieces[0] + '.' + encode({ ...claims, email: 'fake@evil.test' }) + '.' + pieces[2]), null);
   assert.equal(await identity(token, { ...env, ACCESS_TEAM_DOMAIN: 'evil.test' }), null);

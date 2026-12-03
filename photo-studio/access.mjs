@@ -41,34 +41,63 @@ async function keysFor(team, fetcher, now, kid) {
   return entry.loading;
 }
 
+function fromRequest(request) {
+  const header = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (header) return header;
+  // Some browser paths supply the Access application token as a cookie.
+  // It is not an identity claim: it must pass the exact same JWT checks.
+  const cookies = request.headers.get('Cookie');
+  if (!cookies || cookies.length > 24000) return null;
+  const matches = cookies.split(';').map(x => x.trim()).filter(x => x.startsWith('CF_Authorization='));
+  return matches.length === 1 ? matches[0].slice('CF_Authorization='.length) : null;
+}
+
 export async function verifiedUploader(request, env, {
-  fetcher = fetch, now = Math.floor(Date.now() / 1000)
+  fetcher = fetch, now = Math.floor(Date.now() / 1000), diagnostic = () => {}
 } = {}) {
+  const fail = reason => { diagnostic(reason); return null; };
   const url = new URL(request.url);
   if (env.PHOTO_LOCAL_PREVIEW === 'true' && localhost.has(url.hostname)) return 'local-preview';
   const host = env.ACCESS_TEAM_DOMAIN;
   const aud = env.ACCESS_AUD;
-  if (typeof host !== 'string' || !trustedHost.test(host) || typeof aud !== 'string' || !aud || aud.length > 256) return null;
-  const token = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (!token || token.length > 8192) return null;
+  if (typeof host !== 'string' || !trustedHost.test(host) || typeof aud !== 'string' || !aud || aud.length > 256) return fail('A1');
+  const token = fromRequest(request);
+  if (!token || token.length > 8192) return fail('A2');
+
+  let protectedHeader, payload, signature, header, claims;
   try {
-    const [protectedHeader, payload, signature, extra] = token.split('.');
-    if (!protectedHeader || !payload || !signature || extra !== undefined) return null;
-    const header = json(protectedHeader);
-    const claims = json(payload);
-    if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid || header.kid.length > 256 || header.crit != null) return null;
-    if (claims.iss !== `https://${host}` || !Array.isArray(claims.aud) || !claims.aud.includes(aud)
-        || !Number.isSafeInteger(claims.exp) || claims.exp <= now
-        || (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > now))
-        || (claims.iat !== undefined && (!Number.isSafeInteger(claims.iat) || claims.iat > now + 60))
-        || typeof claims.email !== 'string' || claims.email.length > 254
-        || !/^[^\s@]+@[^\s@]+$/.test(claims.email)) return null;
-    const key = (await keysFor(host, fetcher, now, header.kid)).get(header.kid);
-    if (!key) return null;
-    const passed = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, decode(signature),
-      new TextEncoder().encode(`${protectedHeader}.${payload}`));
-    return passed ? claims.email.toLowerCase() : null;
+    let extra;
+    [protectedHeader, payload, signature, extra] = token.split('.');
+    if (!protectedHeader || !payload || !signature || extra !== undefined) return fail('A3');
+    header = json(protectedHeader);
+    claims = json(payload);
+    if (!header || !claims || header.alg !== 'RS256' || typeof header.kid !== 'string'
+        || !header.kid || header.kid.length > 256 || header.crit != null) return fail('A3');
   } catch {
-    return null;
+    return fail('A3');
+  }
+
+  const expectedIssuer = 'https://' + host;
+  if (claims.iss !== expectedIssuer && claims.iss !== expectedIssuer + '/') return fail('A4');
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!audiences.includes(aud)) return fail('A5');
+  if (!Number.isSafeInteger(claims.exp) || claims.exp <= now
+      || (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > now + 10))
+      || (claims.iat !== undefined && (!Number.isSafeInteger(claims.iat) || claims.iat > now + 60))) return fail('A6');
+  if (typeof claims.email !== 'string' || claims.email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(claims.email)) return fail('A7');
+
+  let key;
+  try {
+    key = (await keysFor(host, fetcher, now, header.kid)).get(header.kid);
+  } catch {
+    return fail('A8');
+  }
+  if (!key) return fail('A9');
+  try {
+    const passed = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, decode(signature),
+      new TextEncoder().encode(protectedHeader + '.' + payload));
+    return passed ? claims.email.toLowerCase() : fail('AA');
+  } catch {
+    return fail('AA');
   }
 }

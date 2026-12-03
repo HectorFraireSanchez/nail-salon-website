@@ -270,8 +270,15 @@ export default {
     if (env.PHOTO_ENABLED !== 'true' || !env.PHOTO_DB || !env.PHOTO_BUCKET) return finish(json({ error: 'Not found.' }, 404));
     try {
       if (priv) {
-        const user = await verifiedUploader(req, env);
-        if (!user) return finish(json({ error: 'Sign in through the salon’s private Photo Studio link.' }, 403));
+        let authReference;
+        const user = await verifiedUploader(req, env, {
+          diagnostic: env.PHOTO_HOSTED_PREVIEW === 'true' ? code => { authReference = code; } : undefined
+        });
+        if (!user) {
+          const error = 'Sign in through the salon’s private Photo Studio link.';
+          if (authReference) console.warn('Photo Studio Access validation rejected', { reference: authReference });
+          return finish(json({ error: authReference ? error + ' Preview reference: ' + authReference + '.' : error }, 403));
+        }
         if (!isRead(req) && req.headers.get('Origin') !== url.origin) return finish(json({ error: 'Open Photo Studio directly to make changes.' }, 403));
         return finish(await privateRoute(req, url, env, user));
       }
