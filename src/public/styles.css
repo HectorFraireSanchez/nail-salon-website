@@ -527,3 +527,26 @@ em { color: var(--rose); font-weight: 400; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Portfolio accents sit below the service choices, leaving their layout stable. */
+.studio-service-photo {
+  width: clamp(132px, 19vw, 210px);
+  margin: 18px 0 0;
+}
+.studio-service-photo a {
+  display: block;
+  background: var(--blush);
+  overflow: hidden;
+}
+.studio-service-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  height: auto;
+  object-fit: cover;
+}
+.studio-service-photo figcaption {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: .77rem;
+}

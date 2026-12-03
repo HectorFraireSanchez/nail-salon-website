@@ -10,6 +10,14 @@
     "preview": "node scripts/dev.mjs dist",
     "qa:browser": "node scripts/browser-qa.mjs",
     "check": "node scripts/check.mjs",
-    "test": "npm run build && npm run check && node --test tests/*.test.mjs"
+    "test": "npm run build && npm run check && node --test tests/*.test.mjs photo-studio/tests/*.test.mjs",
+    "build:photos": "node scripts/build.mjs --photos",
+    "photos:db:local": "wrangler d1 migrations apply PHOTO_DB --local --config wrangler.photos.local.jsonc",
+    "photos:preview": "npm run build:photos && npm run photos:db:local && wrangler dev --local --config wrangler.photos.local.jsonc --ip 127.0.0.1 --port 8792",
+    "photos:configure": "node scripts/configure-photo-deployment.mjs"
+  },
+  "devDependencies": {
+    "heic-to": "1.6.7",
+    "wrangler": "4.170.0"
   }
 }

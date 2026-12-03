@@ -236,7 +236,7 @@ for (const requiredFile of ["robots.txt", "sitemap.xml", "assets/business-hours.
 const robots = await readFile(path.join(dist, "robots.txt"), "utf8");
 const sitemap = await readFile(path.join(dist, "sitemap.xml"), "utf8");
 assert(robots.includes(`${business.siteUrl}/sitemap.xml`), "robots.txt contains the wrong sitemap URL");
-assert(/^User-agent: \*\s+Allow: \/\s/m.test(robots) && !/^Disallow:\s*\S/m.test(robots), "robots.txt blocks public pages or assets");
+assert(/^User-agent: \*\s+Allow: \/\s/m.test(robots) && !robots.split(/\r?\n/).some(line => /^Disallow:\s*\S/i.test(line) && !/^Disallow:\s*\/photo-studio\s*$/i.test(line)), "robots.txt blocks public pages or assets");
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
 const canonicalUrls = [...pagePaths.values()].map((pagePath) => `${business.siteUrl}${pagePath}`);
 assert(sitemap.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'), "Missing sitemap namespace");

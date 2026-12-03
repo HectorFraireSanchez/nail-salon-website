@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "utopian-nails-photos-local",
+  "main": "photo-studio/worker.mjs",
+  "compatibility_date": "2026-09-02",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/photo-studio", "/photo-studio/*", "/api/studio-photos", "/studio-photos/*"]
+  },
+  "vars": { "PHOTO_ENABLED": "true", "PHOTO_LOCAL_PREVIEW": "true" },
+  "r2_buckets": [{ "binding": "PHOTO_BUCKET", "bucket_name": "utopian-nails-photos-local" }],
+  "d1_databases": [{
+    "binding": "PHOTO_DB",
+    "database_name": "utopian-nails-photos-local",
+    "database_id": "a3db5124-b955-49e3-bd0d-0588d333f3a8",
+    "migrations_dir": "photo-studio/migrations"
+  }]
+}

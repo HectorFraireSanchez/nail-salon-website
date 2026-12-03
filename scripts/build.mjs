@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { galleryPage, homePage, privacyPage, servicesPage, smsOptInPage, smsTermsPage, visitPage } from "../src/site.mjs";
 import { business } from "../src/data/business.mjs";
 import { galleryImages } from "../src/data/gallery.mjs";
+import { buildPhotoStudio } from "./build-photo-studio.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -37,6 +38,7 @@ await Promise.all([
   copyIfChanged(path.join(root, "logo.png"), path.join(dist, "assets", "logo.png")),
   copyIfChanged(path.join(root, "src", "public", "styles.css"), path.join(dist, "assets", "styles.css")),
   copyIfChanged(path.join(root, "src", "public", "app.js"), path.join(dist, "assets", "app.js")),
+  copyIfChanged(path.join(root, "src", "public", "studio-photos.js"), path.join(dist, "assets", "studio-photos.js")),
   copyIfChanged(path.join(root, "src", "public", "business-hours.js"), path.join(dist, "assets", "business-hours.js")),
   copyIfChanged(path.join(root, "src", "public", "sms-utils.js"), path.join(dist, "assets", "sms-utils.js")),
   ...evidenceFiles.map((file) => copyIfChanged(
@@ -45,6 +47,12 @@ await Promise.all([
   )),
   ...galleryFiles.map((file) => copyIfChanged(path.join(gallerySource, file), path.join(dist, "assets", "gallery", file))),
 ]);
+
+if (process.env.PHOTO_STUDIO_BUILD === "true" || process.argv.includes("--photos")) {
+  await buildPhotoStudio(root, dist, copyIfChanged);
+} else {
+  await rm(path.join(dist, "photo-studio"), { recursive: true, force: true });
+}
 
 const pages = [
   ["index.html", homePage()],
@@ -62,7 +70,7 @@ for (const [relativePath, html] of pages) {
   await writeFile(outputPath, html, "utf8");
 }
 
-await writeFile(path.join(dist, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${business.siteUrl}/sitemap.xml\n`, "utf8");
+await writeFile(path.join(dist, "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /photo-studio\n\nSitemap: ${business.siteUrl}/sitemap.xml\n`, "utf8");
 await writeFile(path.join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${business.siteUrl}/</loc><priority>1.0</priority></url>
